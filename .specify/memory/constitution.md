@@ -40,7 +40,7 @@
 - 所有非同步路由 handler MUST 使用 `try/catch` 包覆，
   並回傳 HTTP 500 + JSON 錯誤訊息，嚴禁輸出原始 stack trace。
 - `GET /health` MUST 永遠可達，回傳服務狀態；
-  `GET /last` 若檔案不存在 MUST 回傳 HTTP 404。
+  `GET /jobs` 尚無資料時 MUST 回傳 HTTP 200 與空陣列。
   **理由**：確保 API 合約一致、可預期，便於前端與監控整合。
 
 ### 爬蟲穩健性與反偵測
@@ -48,7 +48,7 @@
 - 各 Provider 之間及頁面之間 MUST 使用可設定的延遲（`delay` 參數），
   預設不低於 700ms，避免觸發平台風控。
 - Playwright 操作 MUST 模擬真實使用者行為（滾動、等待載入），
-  不得直接呼叫平台未公開的內部 API（Yourator、1111）。
+  不得直接呼叫平台未公開的內部 API（如 Yourator）。
 - `--debug` 模式下 MUST 將異常或空結果頁存為 `debug-*.html` 快照，
   方便問題追查，正常模式下不得輸出多餘檔案。
 - Browser 資源（`browser.close()`）MUST 在 `finally` 區塊中釋放，

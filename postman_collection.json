@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Talentive Service API",
-    "description": "職缺爬蟲服務 API — 支援 104、Yourator、1111 平台並行爬取\n\n## 認證\n設定環境變數 `API_KEY` 後，寫入端點（`POST /crawl`、`POST /favorites/:id`、`DELETE /favorites/:id`）需帶 `x-api-key` header。\n未設定 `API_KEY` 時所有端點均可直接存取。",
+    "description": "職缺爬蟲服務 API — 支援 Yourator 與台灣就業通（資訊類職缺）。爬取結果會累積保存，超過 30 天未再出現且未收藏的職缺會被清除。\n\n## 認證\n設定環境變數 `API_KEY` 後，寫入端點（`POST /crawl`、`POST /favorites/:id`、`DELETE /favorites/:id`）需帶 `x-api-key` header。\n未設定 `API_KEY` 時所有端點均可直接存取。",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "_postman_id": "talentive-service-api-v1"
   },
@@ -37,10 +37,10 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"keyword\": \"前端工程師\",\n  \"pages\": 1,\n  \"providers\": [\"104\", \"yourator\", \"1111\"],\n  \"delay\": 700,\n  \"debug\": false\n}",
+          "raw": "{\n  \"keyword\": \"前端工程師\",\n  \"pages\": 1,\n  \"providers\": [\"yourator\", \"taiwanjobs\"],\n  \"delay\": 700,\n  \"debug\": false\n}",
           "options": { "raw": { "language": "json" } }
         },
-        "description": "啟動多平台並行爬蟲，回傳本次爬取的所有職缺。\n\n| 欄位 | 型別 | 預設 | 限制 |\n|------|------|------|------|\n| `keyword` | string | `\"前端工程師\"` | 1–100 字元 |\n| `pages` | number | `1` | 整數 1–10 |\n| `providers` | string[] \\| string | `[\"104\", \"yourator\", \"1111\"]` | 僅接受已知平台，逗號分隔字串亦可 |\n| `delay` | number | `700` | 最小 500ms |\n| `debug` | boolean | `false` | 啟用 HTML 快照 |\n\n⚠️ 若爬蟲正在執行中，回傳 **409**。\n⚠️ 設定 `API_KEY` 後未帶 `x-api-key` header，回傳 **401**。"
+        "description": "以指定關鍵字並行爬取各平台，結果合併進累積的職缺資料並記錄一筆爬取紀錄；回傳本次爬到的職缺與新增筆數。\n\n| 欄位 | 型別 | 預設 | 限制 |\n|------|------|------|------|\n| `keyword` | string | `\"前端工程師\"` | 1–100 字元 |\n| `pages` | number | `1` | 整數 1–10（台灣就業通不分頁） |\n| `providers` | string[] \\| string | `[\"yourator\", \"taiwanjobs\"]` | 僅接受已知平台，逗號分隔字串亦可 |\n| `delay` | number | `700` | 最小 500ms |\n| `debug` | boolean | `false` | 啟用 HTML 快照 |\n\n⚠️ 若爬蟲正在執行中，回傳 **409**。\n⚠️ 設定 `API_KEY` 後未帶 `x-api-key` header，回傳 **401**。"
       },
       "response": [
         {
@@ -48,7 +48,7 @@
           "status": "OK",
           "code": 200,
           "header": [{ "key": "Content-Type", "value": "application/json" }],
-          "body": "{\n  \"ok\": true,\n  \"durationMs\": 8432,\n  \"count\": 2,\n  \"data\": [\n    {\n      \"id\": \"a3f9c021\",\n      \"title\": \"前端工程師\",\n      \"company\": \"範例公司\",\n      \"location\": \"台北市\",\n      \"salary\": \"面議\",\n      \"date\": \"2026/04/01\",\n      \"url\": \"https://www.104.com.tw/job/xxxxxxxx\",\n      \"page\": 1,\n      \"source\": \"104\"\n    },\n    {\n      \"id\": \"7d2e8b14\",\n      \"title\": \"Frontend Engineer\",\n      \"company\": \"另一家公司\",\n      \"location\": \"新北市\",\n      \"salary\": \"60,000–90,000\",\n      \"date\": \"\",\n      \"url\": \"https://www.yourator.co/companies/xxx/jobs/yyy\",\n      \"page\": 1,\n      \"source\": \"yourator\"\n    }\n  ]\n}"
+          "body": "{\n  \"ok\": true,\n  \"durationMs\": 24432,\n  \"keyword\": \"前端工程師\",\n  \"count\": 2,\n  \"newCount\": 1,\n  \"data\": [\n    {\n      \"id\": \"a3f9c021\",\n      \"title\": \"前端工程師\",\n      \"company\": \"範例公司\",\n      \"location\": \"台北市\",\n      \"salary\": \"面議\",\n      \"date\": \"2026/04/01\",\n      \"url\": \"https://www.yourator.co/companies/example/jobs/12345\",\n      \"page\": 1,\n      \"source\": \"yourator\"\n    },\n    {\n      \"id\": \"7d2e8b14\",\n      \"title\": \"Frontend Engineer\",\n      \"company\": \"另一家公司\",\n      \"location\": \"新北市\",\n      \"salary\": \"60,000–90,000\",\n      \"date\": \"\",\n      \"url\": \"https://www.yourator.co/companies/xxx/jobs/yyy\",\n      \"page\": 1,\n      \"source\": \"yourator\"\n    }\n  ]\n}"
         },
         {
           "name": "400 輸入驗證失敗",
@@ -81,11 +81,18 @@
       ]
     },
     {
-      "name": "GET /last — 取得上次爬取結果",
+      "name": "GET /jobs — 取得累積的職缺",
       "request": {
         "method": "GET",
-        "url": "{{baseUrl}}/last",
-        "description": "讀取磁碟上最新一次的爬取結果（`jobs.json`）。\n\n- 若舊版資料缺少 `id` 欄位，伺服器即時補齊後回傳，**不改寫磁碟**。\n- 每筆職缺附帶 `is_fav` 欄位，表示是否已在收藏清單中。\n- 尚無爬取結果（或 jobs.json 為空）時回傳 **404**。"
+        "url": {
+          "raw": "{{baseUrl}}/jobs?keyword=前端工程師",
+          "host": ["{{baseUrl}}"],
+          "path": ["jobs"],
+          "query": [
+            { "key": "keyword", "value": "前端工程師", "description": "只取曾以此關鍵字爬到的職缺（不分大小寫）；省略則回傳全部", "disabled": true }
+          ]
+        },
+        "description": "回傳累積保存的職缺（最近一次被爬到的排前面）。\n\n- 每筆職缺附帶 `keywords`（曾爬到此職缺的關鍵字）、`firstSeenAt`、`lastSeenAt` 與 `is_fav`。\n- 尚無資料時回傳 **200** 與 `[]`。\n- `keyword` 超過 100 字元或重複指定時回傳 **400**。"
       },
       "response": [
         {
@@ -93,14 +100,14 @@
           "status": "OK",
           "code": 200,
           "header": [{ "key": "Content-Type", "value": "application/json" }],
-          "body": "[\n  {\n    \"id\": \"a3f9c021\",\n    \"title\": \"前端工程師\",\n    \"company\": \"範例公司\",\n    \"location\": \"台北市\",\n    \"salary\": \"面議\",\n    \"date\": \"2026/04/01\",\n    \"url\": \"https://www.104.com.tw/job/xxxxxxxx\",\n    \"page\": 1,\n    \"source\": \"104\",\n    \"is_fav\": false\n  }\n]"
+          "body": "[\n  {\n    \"id\": \"a3f9c021\",\n    \"title\": \"前端工程師\",\n    \"company\": \"範例公司\",\n    \"location\": \"台北市\",\n    \"salary\": \"面議\",\n    \"date\": \"2026/04/01\",\n    \"url\": \"https://www.yourator.co/companies/example/jobs/12345\",\n    \"page\": 1,\n    \"source\": \"yourator\",\n    \"keywords\": [\"前端工程師\"],\n    \"firstSeenAt\": \"2026-12-01T08:00:00.000Z\",\n    \"lastSeenAt\": \"2026-12-02T08:00:00.000Z\",\n    \"is_fav\": false\n  }\n]"
         },
         {
-          "name": "404 尚無爬取結果",
-          "status": "Not Found",
-          "code": 404,
+          "name": "400 keyword 不合法",
+          "status": "Bad Request",
+          "code": 400,
           "header": [{ "key": "Content-Type", "value": "application/json" }],
-          "body": "{\n  \"ok\": false,\n  \"message\": \"尚無爬取結果\"\n}"
+          "body": "{\n  \"ok\": false,\n  \"error\": \"keyword 長度須介於 1–100 字元\"\n}"
         },
         {
           "name": "500 伺服器錯誤（無效 JSON）",
@@ -112,11 +119,33 @@
       ]
     },
     {
+      "name": "GET /keywords — 取得爬過的關鍵字",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/keywords",
+        "description": "列出曾經爬過的關鍵字，依最近爬取時間排序。\n\n- `jobCount`：目前保存的職缺中，曾以此關鍵字爬到的筆數\n- `crawlCount`：爬取次數\n\n從未爬取過時回傳 `{ \"ok\": true, \"data\": [] }`。"
+      },
+      "response": [
+        {
+          "name": "200 成功",
+          "status": "OK",
+          "code": 200,
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": "{\n  \"ok\": true,\n  \"data\": [\n    {\n      \"keyword\": \"前端工程師\",\n      \"jobCount\": 42,\n      \"crawlCount\": 3,\n      \"lastCrawledAt\": \"2026-12-02T08:00:00.000Z\"\n    },\n    {\n      \"keyword\": \"資料工程師\",\n      \"jobCount\": 18,\n      \"crawlCount\": 1,\n      \"lastCrawledAt\": \"2026-12-01T08:00:00.000Z\"\n    }\n  ]\n}"
+        }
+      ]
+    },
+    {
       "name": "GET /health — 健康狀態",
       "request": {
         "method": "GET",
         "url": "{{baseUrl}}/health",
-        "description": "確認服務是否正常運作，以及上次爬取時間與筆數。\n\n`last` 在服務啟動後未執行過任何爬取時為 `null`。"
+        "description": "確認服務是否正常運作，以及最近一次爬取紀錄（時間、關鍵字、平台、筆數、新增筆數）。\n\n`last` 在從未爬取過時為 `null`；爬取紀錄保存在 `crawls.json`，服務重啟後仍保留。"
       },
       "response": [
         {
@@ -124,14 +153,14 @@
           "status": "OK",
           "code": 200,
           "header": [{ "key": "Content-Type", "value": "application/json" }],
-          "body": "{\n  \"ok\": true,\n  \"running\": false,\n  \"last\": {\n    \"at\": \"2026-04-06T12:00:00.000Z\",\n    \"count\": 42\n  }\n}"
+          "body": "{\n  \"ok\": true,\n  \"running\": false,\n  \"last\": {\n    \"at\": \"2026-04-06T12:00:00.000Z\",\n    \"keyword\": \"前端工程師\",\n    \"providers\": [\"yourator\", \"taiwanjobs\"],\n    \"pages\": 1,\n    \"count\": 42,\n    \"newCount\": 5\n  }\n}"
         },
         {
           "name": "200 爬蟲執行中",
           "status": "OK",
           "code": 200,
           "header": [{ "key": "Content-Type", "value": "application/json" }],
-          "body": "{\n  \"ok\": true,\n  \"running\": true,\n  \"last\": {\n    \"at\": \"2026-04-06T11:00:00.000Z\",\n    \"count\": 35\n  }\n}"
+          "body": "{\n  \"ok\": true,\n  \"running\": true,\n  \"last\": {\n    \"at\": \"2026-04-06T11:00:00.000Z\",\n    \"keyword\": \"前端工程師\",\n    \"providers\": [\"yourator\", \"taiwanjobs\"],\n    \"pages\": 1,\n    \"count\": 35,\n    \"newCount\": 0\n  }\n}"
         }
       ]
     },
@@ -140,7 +169,7 @@
       "request": {
         "method": "GET",
         "url": "{{baseUrl}}/charts",
-        "description": "聚合 `jobs.json` 回傳三張前端圖表所需的統計資料：\n\n- `platforms`：來源平台比例（104 → 1111 → yourator 固定順序，計數 0 時仍保留）\n- `tags`：前端技術標籤熱度 Top 3 + 其他（依職缺 title 關鍵字推導，大小寫正規化；同一職缺可計入多個標籤）\n- `locations`：工作地點分佈（含行政區截取為縣市，空字串 → 「其他」並固定末尾）\n- `lastCrawledAt`：最後一次爬取完成的 ISO 8601 UTC 時間；服務重啟後若未再爬取則為 `null`\n\njobs.json 不存在時仍回傳 **200**，三欄位均為空值，**不回傳 404**。"
+        "description": "聚合累積的職缺回傳三張前端圖表所需的統計資料；可帶 `?keyword=` 只統計該關鍵字爬到的職缺：\n\n- `platforms`：來源平台比例（yourator、taiwanjobs，計數 0 時仍保留）\n- `tags`：前端技術標籤熱度 Top 3 + 其他（依職缺 title 關鍵字推導，大小寫正規化；同一職缺可計入多個標籤）\n- `locations`：工作地點分佈（含行政區截取為縣市，空字串 → 「其他」並固定末尾）\n- `lastCrawledAt`：最近一次爬取完成的 ISO 8601 UTC 時間；從未爬取過則為 `null`\n\njobs.json 不存在時仍回傳 **200**，三欄位均為空值，**不回傳 404**。"
       },
       "response": [
         {
@@ -148,14 +177,14 @@
           "status": "OK",
           "code": 200,
           "header": [{ "key": "Content-Type", "value": "application/json" }],
-          "body": "{\n  \"ok\": true,\n  \"data\": {\n    \"platforms\": [\n      { \"platform\": \"104\",      \"count\": 42 },\n      { \"platform\": \"1111\",     \"count\": 15 },\n      { \"platform\": \"yourator\", \"count\": 28 }\n    ],\n    \"tags\": [\n      { \"tag\": \"Vue\",     \"count\": 30 },\n      { \"tag\": \"React\",   \"count\": 20 },\n      { \"tag\": \"Angular\", \"count\": 10 },\n      { \"tag\": \"其他\",     \"count\": 25 }\n    ],\n    \"locations\": [\n      { \"location\": \"台北市\", \"count\": 60 },\n      { \"location\": \"新北市\", \"count\": 15 },\n      { \"location\": \"其他\",   \"count\": 10 }\n    ],\n    \"lastCrawledAt\": \"2026-04-12T08:00:00.000Z\"\n  }\n}"
+          "body": "{\n  \"ok\": true,\n  \"data\": {\n    \"platforms\": [\n      { \"platform\": \"yourator\", \"count\": 28 },\n      { \"platform\": \"taiwanjobs\", \"count\": 57 }\n    ],\n    \"tags\": [\n      { \"tag\": \"Vue\",     \"count\": 30 },\n      { \"tag\": \"React\",   \"count\": 20 },\n      { \"tag\": \"Angular\", \"count\": 10 },\n      { \"tag\": \"其他\",     \"count\": 25 }\n    ],\n    \"locations\": [\n      { \"location\": \"台北市\", \"count\": 60 },\n      { \"location\": \"新北市\", \"count\": 15 },\n      { \"location\": \"其他\",   \"count\": 10 }\n    ],\n    \"lastCrawledAt\": \"2026-04-12T08:00:00.000Z\"\n  }\n}"
         },
         {
           "name": "200 成功（jobs.json 不存在）",
           "status": "OK",
           "code": 200,
           "header": [{ "key": "Content-Type", "value": "application/json" }],
-          "body": "{\n  \"ok\": true,\n  \"data\": {\n    \"platforms\": [\n      { \"platform\": \"104\",      \"count\": 0 },\n      { \"platform\": \"1111\",     \"count\": 0 },\n      { \"platform\": \"yourator\", \"count\": 0 }\n    ],\n    \"tags\": [],\n    \"locations\": [],\n    \"lastCrawledAt\": null\n  }\n}"
+          "body": "{\n  \"ok\": true,\n  \"data\": {\n    \"platforms\": [\n      { \"platform\": \"yourator\", \"count\": 0 },\n      { \"platform\": \"taiwanjobs\", \"count\": 0 }\n    ],\n    \"tags\": [],\n    \"locations\": [],\n    \"lastCrawledAt\": null\n  }\n}"
         },
         {
           "name": "500 伺服器錯誤（無效 JSON）",
@@ -185,7 +214,7 @@
             "header": [
               { "key": "x-api-key", "value": "{{apiKey}}", "description": "設定 API_KEY 時必填", "disabled": true }
             ],
-            "description": "將指定 `id` 的職缺加入收藏清單。Server 自行從 `jobs.json` 查找完整資料，前端只需帶路徑參數。\n\n**前置條件**：先執行 `GET /last` 取得有效的 `id`，存入 Collection Variable `jobId`。\n\n| 狀態碼 | 情境 |\n|--------|------|\n| 201 | 新增成功 |\n| 400 | id 非 8 碼十六進位 |\n| 401 | API_KEY 已設定但 header 缺失 |\n| 404 | id 不在 jobs.json 中 |\n| 409 | 已在收藏清單中 |"
+            "description": "將指定 `id` 的職缺加入收藏清單。Server 自行從累積的職缺資料（`jobs.json`）查找完整資料，前端只需帶路徑參數。\n\n**前置條件**：先執行 `GET /jobs` 取得有效的 `id`，存入 Collection Variable `jobId`。\n\n| 狀態碼 | 情境 |\n|--------|------|\n| 201 | 新增成功 |\n| 400 | id 非 8 碼十六進位 |\n| 401 | API_KEY 已設定但 header 缺失 |\n| 404 | id 不在 jobs.json 中 |\n| 409 | 已在收藏清單中 |"
           },
           "response": [
             {
@@ -193,7 +222,7 @@
               "status": "Created",
               "code": 201,
               "header": [{ "key": "Content-Type", "value": "application/json" }],
-              "body": "{\n  \"ok\": true,\n  \"data\": {\n    \"id\": \"a3f9c021\",\n    \"title\": \"前端工程師\",\n    \"company\": \"範例公司\",\n    \"location\": \"台北市\",\n    \"salary\": \"60,000–90,000\",\n    \"url\": \"https://www.104.com.tw/job/xxxxxxxx\",\n    \"source\": \"104\",\n    \"savedAt\": \"2026-04-06T10:00:00.000Z\"\n  }\n}"
+              "body": "{\n  \"ok\": true,\n  \"data\": {\n    \"id\": \"a3f9c021\",\n    \"title\": \"前端工程師\",\n    \"company\": \"範例公司\",\n    \"location\": \"台北市\",\n    \"salary\": \"60,000–90,000\",\n    \"url\": \"https://www.yourator.co/companies/example/jobs/12345\",\n    \"source\": \"yourator\",\n    \"savedAt\": \"2026-04-06T10:00:00.000Z\"\n  }\n}"
             },
             {
               "name": "400 id 格式不合法",
@@ -214,7 +243,7 @@
               "status": "Not Found",
               "code": 404,
               "header": [{ "key": "Content-Type", "value": "application/json" }],
-              "body": "{\n  \"ok\": false,\n  \"error\": \"職缺 id 不存在於最近一次爬取結果\"\n}"
+              "body": "{\n  \"ok\": false,\n  \"error\": \"職缺 id 不存在於職缺資料\"\n}"
             },
             {
               "name": "409 已在收藏清單中",
@@ -238,7 +267,7 @@
               "status": "OK",
               "code": 200,
               "header": [{ "key": "Content-Type", "value": "application/json" }],
-              "body": "{\n  \"ok\": true,\n  \"data\": {\n    \"104\": [\n      {\n        \"id\": \"a3f9c021\",\n        \"title\": \"前端工程師\",\n        \"company\": \"範例公司\",\n        \"location\": \"台北市\",\n        \"salary\": \"60,000–90,000\",\n        \"url\": \"https://www.104.com.tw/job/xxxxxxxx\",\n        \"source\": \"104\",\n        \"savedAt\": \"2026-04-06T10:00:00.000Z\"\n      }\n    ],\n    \"yourator\": [\n      {\n        \"id\": \"b1c23d45\",\n        \"title\": \"React 工程師\",\n        \"company\": \"新創公司\",\n        \"location\": \"台北市\",\n        \"salary\": \"\",\n        \"url\": \"https://www.yourator.co/companies/foo/jobs/bar\",\n        \"source\": \"yourator\",\n        \"savedAt\": \"2026-04-06T09:00:00.000Z\"\n      }\n    ]\n  }\n}"
+              "body": "{\n  \"ok\": true,\n  \"data\": {\n    \"yourator\": [\n      {\n        \"id\": \"a3f9c021\",\n        \"title\": \"前端工程師\",\n        \"company\": \"範例公司\",\n        \"location\": \"台北市\",\n        \"salary\": \"60,000–90,000\",\n        \"url\": \"https://www.yourator.co/companies/example/jobs/12345\",\n        \"source\": \"yourator\",\n        \"savedAt\": \"2026-04-06T10:00:00.000Z\"\n      },\n      {\n        \"id\": \"b1c23d45\",\n        \"title\": \"React 工程師\",\n        \"company\": \"新創公司\",\n        \"location\": \"台北市\",\n        \"salary\": \"\",\n        \"url\": \"https://www.yourator.co/companies/foo/jobs/bar\",\n        \"source\": \"yourator\",\n        \"savedAt\": \"2026-04-06T09:00:00.000Z\"\n      }\n    ]\n  }\n}"
             },
             {
               "name": "200 成功（清單為空）",

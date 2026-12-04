@@ -15,33 +15,32 @@ const job = (overrides: Partial<BaseJob>): BaseJob => ({
   salary: "",
   url: "",
   page: 1,
-  source: "104",
+  source: "yourator",
   ...overrides,
 });
 
 // ── groupByPlatform ───────────────────────────────────────────
-test("groupByPlatform 空陣列回傳三平台皆為 0", () => {
-  const result = groupByPlatform([]);
-  assert.deepEqual(result, [
-    { platform: "104", count: 0 },
-    { platform: "1111", count: 0 },
+test("groupByPlatform 空陣列時每個平台都是 0，順序同 PROVIDER_NAMES", () => {
+  assert.deepEqual(groupByPlatform([]), [
     { platform: "yourator", count: 0 },
+    { platform: "taiwanjobs", count: 0 },
   ]);
 });
 
-test("groupByPlatform 計數正確且順序固定", () => {
-  const jobs = [
-    job({ source: "104" }),
-    job({ source: "104" }),
-    job({ source: "1111" }),
-  ];
-  const result = groupByPlatform(jobs);
-  assert.equal(result[0].platform, "104");
-  assert.equal(result[0].count, 2);
-  assert.equal(result[1].platform, "1111");
-  assert.equal(result[1].count, 1);
-  assert.equal(result[2].platform, "yourator");
-  assert.equal(result[2].count, 0);
+test("groupByPlatform 計數正確", () => {
+  const jobs = [job({ source: "yourator" }), job({ source: "taiwanjobs" }), job({ source: "yourator" })];
+  assert.deepEqual(groupByPlatform(jobs), [
+    { platform: "yourator", count: 2 },
+    { platform: "taiwanjobs", count: 1 },
+  ]);
+});
+
+test("groupByPlatform 忽略已移除的 104 / 1111 來源", () => {
+  const jobs = [job({ source: "104" }), job({ source: "1111" }), job({ source: "yourator" })];
+  assert.deepEqual(groupByPlatform(jobs), [
+    { platform: "yourator", count: 1 },
+    { platform: "taiwanjobs", count: 0 },
+  ]);
 });
 
 // ── extractTechTags ───────────────────────────────────────────

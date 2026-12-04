@@ -1,5 +1,5 @@
 import type { CrawlerOptions } from '../crawler';
-import { KNOWN_PROVIDERS } from '../crawler';
+import { KNOWN_PROVIDERS } from '../providers/names';
 
 type Success = { ok: true; opts: Partial<CrawlerOptions> };
 type Failure = { ok: false; status: 400; error: string };

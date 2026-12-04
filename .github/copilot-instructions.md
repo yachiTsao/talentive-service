@@ -1,36 +1,52 @@
-﻿# talentive-service Development Guidelines
+﻿# talentive-service 開發指引
 
-Auto-generated from all feature plans. Last updated: 2026-04-12
+依目前 feature plans 整理。最後更新：2026-12-04
 
-## Active Technologies
-- TypeScript 5.5 / Node.js 18+ + Express 4.19、ts-node 10.9（dev）、Node.js `crypto`、`fs`（內建，無新增依賴） (003-favorite-api)
-- 本地 JSON 檔案（`favorites.json`，路徑由 `FAVORITES_OUTPUT` 環境變數設定，預設 `/app/data/favorites.json`） (003-favorite-api)
-- TypeScript 5.5 / Node.js 18+ + Express 4.19（現有）、Node.js 內建 `fs`（現有）；**無新增執行期依賴** (004-chart-aggregation-api)
-- `jobs.json`（唯讀，路徑由 `process.env.OUTPUT` 決定，預設 `/app/data/jobs.json`） (004-chart-aggregation-api)
+## 啟用中的技術
 
-- TypeScript 5.5 / Node.js 18+ + Playwright 1.55（瀏覽器自動化）、Express 4.19（HTTP Server）、ts-node 10.9（開發執行） (002-optimize-flow-add-id)
+- TypeScript 5.5（strict）/ Node.js 18+
+- Express 4.19：HTTP API
+- Playwright 1.55：瀏覽器型 provider（Yourator）
+- Node.js 內建 `fetch`、`crypto`、`fs`；無資料庫，資料存於 JSON 檔（`OUTPUT`、`FAVORITES_OUTPUT`）
+- 測試：Node.js 內建 test runner（`node --test`）+ ts-node
 
-## Project Structure
+## 專案結構
 
 ```text
-backend/
-frontend/
-tests/
+src/
+├── server.ts          # Express 路由與爬取流程協調
+├── crawler.ts         # provider 並行執行、去重、id 注入；也可當 CLI 使用
+├── openapi.ts         # /docs 使用的 OpenAPI 規格
+├── providers/         # 各來源 provider 與名稱清單（names.ts 為唯一真相來源）
+├── jobs/              # 職缺累積規則（collection.ts）與檔案存取（store.ts）
+├── favorites/         # 收藏路由與檔案存取
+├── middleware/        # API key 驗證
+└── utils/             # 輸入驗證、圖表聚合等純函式
+specs/                 # 各功能規格
+docs/system-design.md  # 架構概覽
 ```
 
-## Commands
+## 常用指令
 
-npm test; npm run lint
+```bash
+npm run dev            # ts-node 啟動 API（:3000）
+npm test               # 單元測試
+npx tsc --noEmit       # 型別檢查
+npm run build          # 編譯到 dist/
+```
 
-## Code Style
+## 程式風格
 
-TypeScript 5.5 / Node.js 18+: Follow standard conventions
+- 所有 Markdown 文件使用繁體中文
+- 不用 `any`，不用 `as` 繞過型別錯誤；不明確的輸入用 `unknown` 再收斂
+- 驗證與資料轉換寫成純函式並附單元測試；檔案 I/O 集中在 `*/store.ts`
+- 合法 provider 名稱只定義在 `providers/names.ts`，其他地方由此派生
 
-## Recent Changes
-- 004-chart-aggregation-api: Added TypeScript 5.5 / Node.js 18+ + Express 4.19（現有）、Node.js 內建 `fs`（現有）；**無新增執行期依賴**
-- 003-favorite-api: Added TypeScript 5.5 / Node.js 18+ + Express 4.19、ts-node 10.9（dev）、Node.js `crypto`、`fs`（內建，無新增依賴）
+## 最近變更
 
-- 002-optimize-flow-add-id: Added TypeScript 5.5 / Node.js 18+ + Playwright 1.55（瀏覽器自動化）、Express 4.19（HTTP Server）、ts-node 10.9（開發執行）
+- 005-keyword-crawl：職缺跨次累積、`GET /jobs`、`GET /keywords`、`?keyword=` 篩選；新增 TaiwanJobs，移除 104 / 1111
+- 004-chart-aggregation-api：`GET /charts`
+- 003-favorite-api：收藏 API
 
 <!-- MANUAL ADDITIONS START -->
 <!-- MANUAL ADDITIONS END -->
