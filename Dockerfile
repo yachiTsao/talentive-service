@@ -41,7 +41,7 @@ VOLUME ["/app/data"]
 # 預設參數環境變數 (可於 Zeabur / docker run 覆寫)
 ENV KEYWORD="前端工程師" \
     PAGES=1 \
-    PROVIDERS="104,yourator,1111" \
+    PROVIDERS="yourator,taiwanjobs" \
     DELAY=700 \
     OUTPUT="/app/data/jobs.json" \
     DEBUG=false

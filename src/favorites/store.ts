@@ -1,5 +1,7 @@
 import fs from 'fs';
 import path from 'path';
+import { loadJobs } from '../jobs/store';
+import type { StoredJob } from '../jobs/types';
 
 // ── Error type ───────────────────────────────────────────────
 export class AppError extends Error {
@@ -26,10 +28,6 @@ export type GroupedFavorites = Record<string, FavoriteEntry[]>;
 // ── Path helpers ─────────────────────────────────────────────
 export function favoritesPath(): string {
   return process.env.FAVORITES_OUTPUT ?? '/app/data/favorites.json';
-}
-
-function jobsPath(): string {
-  return process.env.OUTPUT ?? '/app/data/jobs.json';
 }
 
 // ── Mutex (Promise Chain Lock) ───────────────────────────────
@@ -75,21 +73,16 @@ export function getFavoriteIds(): Set<string> {
 
 export async function addFavorite(id: string): Promise<FavoriteEntry> {
   return withWriteLock(async () => {
-    // Read jobs.json
-    const jp = jobsPath();
-    if (!fs.existsSync(jp)) {
-      throw new AppError(404, '最近一次爬取結果不存在');
-    }
-    let jobs: any[];
+    let jobs: StoredJob[];
     try {
-      jobs = JSON.parse(fs.readFileSync(jp, 'utf-8'));
+      jobs = loadJobs();
     } catch {
       throw new AppError(500, 'jobs.json 解析失敗');
     }
 
-    const job = jobs.find((j: any) => j.id === id);
+    const job = jobs.find((j) => j.id === id);
     if (!job) {
-      throw new AppError(404, '職缺 id 不存在於最近一次爬取結果');
+      throw new AppError(404, '職缺 id 不存在於職缺資料');
     }
 
     const current = loadFavorites();
@@ -99,12 +92,12 @@ export async function addFavorite(id: string): Promise<FavoriteEntry> {
 
     const entry: FavoriteEntry = {
       id: job.id,
-      title: job.title ?? '',
-      company: job.company ?? '',
-      location: job.location ?? '',
-      salary: job.salary ?? '',
-      url: job.url ?? '',
-      source: job.source ?? '',
+      title: job.title,
+      company: job.company,
+      location: job.location,
+      salary: job.salary,
+      url: job.url,
+      source: job.source,
       savedAt: new Date().toISOString(),
     };
 

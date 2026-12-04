@@ -1,4 +1,5 @@
 import type { BaseJob } from "../providers/types";
+import { KNOWN_PROVIDERS, PROVIDER_NAMES, type ProviderName } from "../providers/names";
 
 // ── 技術標籤關鍵字清單 ──────────────────────────────────────
 const TECH_KEYWORDS = [
@@ -16,7 +17,7 @@ const TECH_KEYWORDS = [
 
 // ── 型別定義 ─────────────────────────────────────────────────
 export interface PlatformStat {
-  platform: "104" | "1111" | "yourator";
+  platform: ProviderName;
   count: number;
 }
 
@@ -38,16 +39,13 @@ export interface ChartStats {
 }
 
 // ── 圖表一：來源平台比例 ──────────────────────────────────────
+// 依 PROVIDER_NAMES 順序列出每個平台（計數 0 也保留）；已下架平台的舊資料不計入。
 export function groupByPlatform(jobs: BaseJob[]): PlatformStat[] {
-  const counts: Record<string, number> = { "104": 0, "1111": 0, yourator: 0 };
+  const counts = new Map<string, number>();
   for (const job of jobs) {
-    if (job.source in counts) counts[job.source]++;
+    if (KNOWN_PROVIDERS.has(job.source)) counts.set(job.source, (counts.get(job.source) ?? 0) + 1);
   }
-  return [
-    { platform: "104", count: counts["104"] },
-    { platform: "1111", count: counts["1111"] },
-    { platform: "yourator", count: counts["yourator"] },
-  ];
+  return PROVIDER_NAMES.map((platform) => ({ platform, count: counts.get(platform) ?? 0 }));
 }
 
 // ── 圖表二：前端技術標籤比例 ─────────────────────────────────
