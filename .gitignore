@@ -33,3 +33,9 @@ Thumbs.db
 
 # Optional npm cache
 .npm
+# Local-only Claude instructions
+CLAUDE.local.md
+
+# Runtime crawl output (regenerated on startup)
+/data/
+/job*.json
