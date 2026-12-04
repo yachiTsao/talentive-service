@@ -8,7 +8,7 @@ import type { JobData } from '../providers/types';
 
 describe('generateId', () => {
   it('相同 URL 回傳相同結果', () => {
-    const url = 'https://www.104.com.tw/job/abc123';
+    const url = 'https://www.yourator.co/companies/example/jobs/abc123';
     assert.strictEqual(generateId(url), generateId(url));
   });
 
@@ -23,8 +23,8 @@ describe('generateId', () => {
   });
 
   it('不同 URL 產生不同 id（基本相異性）', () => {
-    const id1 = generateId('https://www.104.com.tw/job/aaa');
-    const id2 = generateId('https://www.104.com.tw/job/bbb');
+    const id1 = generateId('https://www.yourator.co/companies/example/jobs/aaa');
+    const id2 = generateId('https://www.yourator.co/companies/example/jobs/bbb');
     assert.notStrictEqual(id1, id2);
   });
 
@@ -45,7 +45,7 @@ function makeJob(url: string, overrides?: Partial<JobData>): JobData {
     salary: '面議',
     url,
     page: 1,
-    source: '104',
+    source: 'yourator',
     ...overrides,
   };
 }

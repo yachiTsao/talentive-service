@@ -31,8 +31,8 @@ function makeEntry(overrides: Partial<FavoriteEntry> = {}): FavoriteEntry {
     company: '範例公司',
     location: '台北市',
     salary: '60,000–90,000',
-    url: 'https://www.104.com.tw/job/a3f9c021',
-    source: '104',
+    url: 'https://www.yourator.co/companies/example/jobs/a3f9c021',
+    source: 'yourator',
     savedAt: '2026-04-06T10:00:00.000Z',
     ...overrides,
   };
@@ -126,7 +126,7 @@ describe('addFavorite', () => {
   it('新增成功回傳 FavoriteEntry（含 savedAt）', async () => {
     const jobId = 'a3f9c021';
     process.env.OUTPUT = makeJobsJson(tmpJobsDir, [
-      { id: jobId, title: '前端工程師', company: '範例公司', location: '台北市', salary: '60k', url: 'https://104.com.tw/job/a3f9c021', page: 1, source: '104' },
+      { id: jobId, title: '前端工程師', company: '範例公司', location: '台北市', salary: '60k', url: 'https://www.yourator.co/companies/example/jobs/a3f9c021', page: 1, source: 'yourator' },
     ]);
     const entry = await addFavorite(jobId);
     assert.strictEqual(entry.id, jobId);
@@ -138,7 +138,7 @@ describe('addFavorite', () => {
   it('重複新增拋出 AppError statusCode=409', async () => {
     const jobId = 'a3f9c021';
     process.env.OUTPUT = makeJobsJson(tmpJobsDir, [
-      { id: jobId, title: '前端工程師', company: '範例公司', location: '台北市', salary: '', url: 'https://104.com.tw/job/a3f9c021', page: 1, source: '104' },
+      { id: jobId, title: '前端工程師', company: '範例公司', location: '台北市', salary: '', url: 'https://www.yourator.co/companies/example/jobs/a3f9c021', page: 1, source: 'yourator' },
     ]);
     await addFavorite(jobId);
     await assert.rejects(
@@ -158,7 +158,7 @@ describe('addFavorite', () => {
 
   it('id 不在 jobs.json 中拋出 AppError statusCode=404', async () => {
     process.env.OUTPUT = makeJobsJson(tmpJobsDir, [
-      { id: 'aaaabbbb', title: '其他職缺', company: 'X', location: '', salary: '', url: 'https://x.com', page: 1, source: '104' },
+      { id: 'aaaabbbb', title: '其他職缺', company: 'X', location: '', salary: '', url: 'https://x.com', page: 1, source: 'yourator' },
     ]);
     await assert.rejects(
       () => addFavorite('a3f9c021'),
@@ -172,24 +172,24 @@ describe('addFavorite', () => {
 describe('groupBySource', () => {
   it('跨平台資料分群正確', () => {
     const entries = [
-      makeEntry({ id: 'aaa00001', source: '104', savedAt: '2026-04-06T10:00:00.000Z' }),
+      makeEntry({ id: 'aaa00001', source: 'other', savedAt: '2026-04-06T10:00:00.000Z' }),
       makeEntry({ id: 'bbb00001', source: 'yourator', savedAt: '2026-04-06T09:00:00.000Z' }),
     ];
     const result = groupBySource(entries);
-    assert.ok(result['104']);
+    assert.ok(result['other']);
     assert.ok(result['yourator']);
-    assert.strictEqual(result['104'].length, 1);
+    assert.strictEqual(result['other'].length, 1);
     assert.strictEqual(result['yourator'].length, 1);
   });
 
   it('群內依 savedAt 降冪排序（較新收藏在前）', () => {
     const entries = [
-      makeEntry({ id: 'old00001', source: '104', savedAt: '2026-04-06T08:00:00.000Z' }),
-      makeEntry({ id: 'new00001', source: '104', savedAt: '2026-04-06T10:00:00.000Z' }),
+      makeEntry({ id: 'old00001', source: 'yourator', savedAt: '2026-04-06T08:00:00.000Z' }),
+      makeEntry({ id: 'new00001', source: 'yourator', savedAt: '2026-04-06T10:00:00.000Z' }),
     ];
     const result = groupBySource(entries);
-    assert.strictEqual(result['104'][0].id, 'new00001');
-    assert.strictEqual(result['104'][1].id, 'old00001');
+    assert.strictEqual(result['yourator'][0].id, 'new00001');
+    assert.strictEqual(result['yourator'][1].id, 'old00001');
   });
 
   it('清單為空回傳 {}', () => {
@@ -198,11 +198,11 @@ describe('groupBySource', () => {
 
   it('單一平台僅出現一個鍵', () => {
     const entries = [
-      makeEntry({ id: 'aaa00001', source: '104' }),
-      makeEntry({ id: 'bbb00001', source: '104' }),
+      makeEntry({ id: 'aaa00001', source: 'yourator' }),
+      makeEntry({ id: 'bbb00001', source: 'yourator' }),
     ];
     const result = groupBySource(entries);
-    assert.deepStrictEqual(Object.keys(result), ['104']);
+    assert.deepStrictEqual(Object.keys(result), ['yourator']);
   });
 });
 

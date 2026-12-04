@@ -1,3 +1,5 @@
+import type { Page } from 'playwright';
+
 export interface BaseJob {
   id: string; // SHA-256(url) 前 8 碼十六進位
   title: string;
@@ -20,7 +22,18 @@ export interface ProviderOptions {
   debug?: boolean; // debug 模式
 }
 
-export interface JobProvider {
+// 需要瀏覽器頁面的 provider（模擬使用者瀏覽、解析 DOM）
+export interface BrowserJobProvider {
+  kind: 'browser';
   name: string;
-  fetch(pageContext: import('playwright').Page, options: ProviderOptions): Promise<JobData[]>;
+  fetch(page: Page, options: ProviderOptions): Promise<JobData[]>;
 }
+
+// 直接呼叫公開 HTTP API 的 provider，不需要啟動瀏覽器
+export interface HttpJobProvider {
+  kind: 'http';
+  name: string;
+  fetch(options: ProviderOptions): Promise<JobData[]>;
+}
+
+export type JobProvider = BrowserJobProvider | HttpJobProvider;

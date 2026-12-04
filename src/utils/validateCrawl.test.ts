@@ -116,29 +116,39 @@ describe('validateCrawlInput', () => {
     });
 
     it('陣列格式的合法 providers 通過', () => {
-      const r = validateCrawlInput({ providers: ['104', 'yourator', '1111'] });
+      const r = validateCrawlInput({ providers: ['yourator', 'taiwanjobs'] });
       assert.ok(r.ok);
-      if (r.ok) assert.deepStrictEqual(r.opts.providers, ['104', 'yourator', '1111']);
+      if (r.ok) assert.deepStrictEqual(r.opts.providers, ['yourator', 'taiwanjobs']);
     });
 
     it('逗號分隔字串正確解析', () => {
-      const r = validateCrawlInput({ providers: '104,yourator' });
+      const r = validateCrawlInput({ providers: 'yourator,yourator' });
       assert.ok(r.ok);
-      if (r.ok) assert.deepStrictEqual(r.opts.providers, ['104', 'yourator']);
+      if (r.ok) assert.deepStrictEqual(r.opts.providers, ['yourator', 'yourator']);
     });
 
     it('逗號分隔字串含空白正確 trim', () => {
-      const r = validateCrawlInput({ providers: ' 104 , yourator ' });
+      const r = validateCrawlInput({ providers: ' yourator , ' });
       assert.ok(r.ok);
-      if (r.ok) assert.deepStrictEqual(r.opts.providers, ['104', 'yourator']);
+      if (r.ok) assert.deepStrictEqual(r.opts.providers, ['yourator']);
     });
 
     it('未知 provider 回傳 400', () => {
-      const r = validateCrawlInput({ providers: ['104', 'evil'] });
+      const r = validateCrawlInput({ providers: ['yourator', 'evil'] });
       assert.ok(!r.ok);
       if (!r.ok) {
         assert.strictEqual(r.status, 400);
         assert.ok(r.error.includes('evil'));
+      }
+    });
+
+    it('已移除的 104 / 1111 provider 回傳 400', () => {
+      const r = validateCrawlInput({ providers: ['104', '1111'] });
+      assert.ok(!r.ok);
+      if (!r.ok) {
+        assert.strictEqual(r.status, 400);
+        assert.ok(r.error.includes('104'));
+        assert.ok(r.error.includes('1111'));
       }
     });
 
@@ -173,13 +183,13 @@ describe('validateCrawlInput', () => {
   // ── 複合場景 ─────────────────────────────────────────────────
   describe('複合場景', () => {
     it('多個欄位同時合法時全部帶入 opts', () => {
-      const r = validateCrawlInput({ keyword: '前端', pages: 2, delay: 1000, providers: ['104'], debug: true });
+      const r = validateCrawlInput({ keyword: '前端', pages: 2, delay: 1000, providers: ['yourator'], debug: true });
       assert.ok(r.ok);
       if (r.ok) {
         assert.strictEqual(r.opts.keyword, '前端');
         assert.strictEqual(r.opts.pages, 2);
         assert.strictEqual(r.opts.delay, 1000);
-        assert.deepStrictEqual(r.opts.providers, ['104']);
+        assert.deepStrictEqual(r.opts.providers, ['yourator']);
         assert.strictEqual(r.opts.debug, true);
       }
     });

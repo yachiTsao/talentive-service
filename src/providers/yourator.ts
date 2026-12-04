@@ -1,10 +1,11 @@
 import fs from 'fs';
 import { Page } from 'playwright';
-import { JobData, JobProvider, ProviderOptions } from './types';
+import { BrowserJobProvider, JobData, ProviderOptions } from './types';
 import { sleep } from '../utils/sleep';
 
 // Yourator Provider (新版): 不直接呼叫 API。流程: 首頁 -> 搜尋輸入 -> 送出 -> 擷取結果 -> 多頁以 URL 導航。
-export const ProviderYourator: JobProvider = {
+export const ProviderYourator: BrowserJobProvider = {
+  kind: 'browser',
   name: 'yourator',
   async fetch(page: Page, options: ProviderOptions): Promise<JobData[]> {
     const { keyword, pages, delay, debug } = options;

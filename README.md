@@ -1,13 +1,14 @@
 # Talentive (Job Crawler)
 
-以 TypeScript + Playwright 實作的「抓取多平台職缺」小型範例，便於快速批次蒐集 104、Yourator、1111 等站點職缺清單並輸出為 JSON。專案聚焦於：簡潔 CLI、可擴充 Provider 介面、低侵入抓取策略與基礎去重邏輯。
+以 TypeScript + Playwright 實作的「抓取多平台職缺」小型服務，蒐集 Yourator 與台灣就業通的職缺並累積保存。專案聚焦於：簡潔 CLI / HTTP API、可擴充 Provider 介面、低侵入抓取策略與基礎去重邏輯。
 
 ## ✨ 功能特色
 
-- 多來源：目前支援 `104`、`yourator`、`1111` 三個平台，可透過 `--providers` 指定 (逗號分隔)。
+- 來源：支援 `yourator`、`taiwanjobs`（台灣就業通開放資料，僅資訊類職缺），可透過 `--providers` 指定 (逗號分隔)；Provider 介面可擴充其他平台。
 - 非侵入式 Yourator 抓取：模擬使用者瀏覽與滾動，不直呼內部 API，降低被偵測風險。
-- 104 使用官方公開搜尋 API，加快回應速度。
+- 台灣就業通：呼叫政府公開 Web Service（XML），不需啟動瀏覽器。
 - 統一輸出格式 (`BaseJob`) 並以 URL 去重。
+- 累積保存（HTTP 服務）：每次爬取合併進既有職缺並記錄關鍵字與時間，可依關鍵字查詢與統計；超過 30 天未再出現且未收藏的職缺自動清除。
 - 參數化：關鍵字 / 頁數 / 延遲 / 除錯模式 / 指定輸出檔名。
 - Debug 輸出：在 `--debug` 模式下保存 HTML 快照以利問題分析。
 
@@ -30,22 +31,22 @@ npm install
 最常見的抓取：
 
 ```bash
-npm run dev -- --keyword=資料工程師 --pages=2 --providers=yourator,104,1111 --delay=700 --output=jobs.json
+npx ts-node src/crawler.ts --keyword=資料工程師 --pages=2 --providers=yourator --delay=700 --output=jobs.json
 ```
 
 顯示詳細除錯並輸出 HTML：
 
 ```bash
-npm run dev -- --keyword=資料工程師 --pages=1 --providers=yourator --debug
+npx ts-node src/crawler.ts --keyword=資料工程師 --pages=1 --providers=yourator --debug
 ```
 
 ## 🔧 CLI 參數說明
 
 | 參數          | 型態       | 預設           | 說明                                                  |
 | ------------- | ---------- | -------------- | ----------------------------------------------------- |
-| `--keyword`   | string     | `資料工程師`   | 搜尋關鍵字                                            |
+| `--keyword`   | string     | `前端工程師`   | 搜尋關鍵字                                            |
 | `--pages`     | number     | `1`            | 要抓取的頁數 (各 provider 會自行停止在實際可用最大頁) |
-| `--providers` | string     | `104,yourator` | 逗號分隔來源清單 (可用: `104,yourator,1111`)          |
+| `--providers` | string     | `yourator,taiwanjobs` | 逗號分隔來源清單 (可用: `yourator`、`taiwanjobs`) |
 | `--delay`     | number(ms) | `700`          | 各頁之間延遲，避免過快觸發風控                        |
 | `--output`    | string     | `jobs.json`    | 輸出檔案路徑 (JSON)                                   |
 | `--debug`     | flag       | (false)        | 額外輸出 debug HTML（如空頁或錯誤頁）                 |
@@ -54,22 +55,28 @@ npm run dev -- --keyword=資料工程師 --pages=1 --providers=yourator --debug
 
 ```
 src/
-  crawler.ts              # 主 CLI：載入選擇的 providers，整合去重並輸出
+  server.ts               # HTTP API（/crawl、/jobs、/keywords、/charts、/health、/favorites、/docs）
+  crawler.ts              # 爬蟲核心 + CLI：載入選擇的 providers，整合去重並輸出
+  jobs/
+    collection.ts         # 累積保存的純函式：合併、清除過期職缺、爬取紀錄、關鍵字摘要
+    normalize.ts          # 讀檔資料驗證與舊版格式遷移
+    store.ts              # jobs.json / crawls.json 讀寫（原子寫入）
   providers/
-    types.ts              # 型別定義：BaseJob / Provider 介面
-    provider104.ts        # 104 實作：呼叫官方搜尋 API
+    names.ts              # 平台名稱單一來源（PROVIDER_NAMES）
+    types.ts              # 型別定義：BaseJob / BrowserJobProvider / HttpJobProvider
     yourator.ts           # Yourator 實作：模擬瀏覽 + 滾動載入 + DOM 擷取
-    provider1111.ts       # 1111 實作：載入搜尋結果頁 + DOM 擷取
+    taiwanJobs.ts         # 台灣就業通實作：逐行政區查詢公開 Web Service
+    taiwanJobsParser.ts   # 台灣就業通 XML 解析與欄位轉換
+    taiwanJobsZipCodes.ts # 全台 368 個郵遞區號
 ```
 
 ## 🧠 抓取流程概述
 
 1. 解析 CLI 參數 (關鍵字、頁數、來源、延遲、debug、輸出檔名)。
-2. 依來源動態建立 Playwright Page。
-3. Provider 執行 `fetch(page, options)` 回傳 `BaseJob[]`：
-   - 104：組合搜尋 API URL -> 解析 JSON -> 映射欄位。
+2. 只有需要瀏覽器的 provider 才會啟動 Chromium 並建立 Playwright Page。
+3. Provider 執行 `fetch` 回傳職缺陣列：
    - Yourator：進入首頁（嘗試輸入關鍵字）或直接導向 `jobs?term=...` -> 滾動觸發 lazy load -> 以 anchor DOM 解析文字。
-   - 1111：導向搜尋結果頁 -> 滾動 -> DOM 擷取。
+   - 台灣就業通：API 不支援關鍵字搜尋且不帶郵遞區號時只回傳台北市資料，因此以職類 `08`（資訊／軟體／系統類）逐一查詢全台 368 個行政區（併發 4、失敗重試 3 次，約 20–30 秒），再於本地以關鍵字比對職稱、職類與工作內容（所有以空白分隔的詞都要出現）。
 4. 聚合所有來源資料 -> 以 URL 去重 -> 輸出 JSON。
 5. Debug 模式下將異常或空結果頁寫入 `debug-*.html`。
 
@@ -81,7 +88,7 @@ interface BaseJob {
   company: string; // 公司名稱 (簡單抽取，可能需再清洗)
   location: string; // 地點 (關鍵字匹配估測)
   salary: string; // 薪資 (原字串，未進行數值正規化)
-  date?: string; // 日期 (104 有, Yourator 目前空)
+  date?: string; // 日期 (Yourator 目前空)
   url: string; // 原始職缺連結
   page: number; // 來源頁碼
   source: string; // provider 名稱
@@ -99,38 +106,53 @@ interface BaseJob {
     "location": "台北市",
     "salary": "面議",
     "date": "2025/09/18",
-    "url": "https://www.104.com.tw/job/xxxxxxxx",
+    "url": "https://www.yourator.co/companies/example/jobs/12345",
     "page": 1,
-    "source": "104",
+    "source": "yourator",
   },
 ]
 ```
 
+## 🌐 HTTP API（`npm run dev`）
+
+| 端點 | 說明 |
+| ---- | ---- |
+| `POST /crawl` | 以 `{ keyword, pages, providers }` 爬取並累積保存；回傳 `count`（本次筆數）與 `newCount`（第一次出現的筆數）。執行中回 409 |
+| `GET /jobs?keyword=` | 累積的職缺（附 `keywords`、`firstSeenAt`、`lastSeenAt`、`is_fav`）；省略 keyword 回傳全部 |
+| `GET /keywords` | 爬過的關鍵字、目前職缺數、爬取次數、最近爬取時間 |
+| `GET /charts?keyword=` | 平台比例、技術標籤、地點分佈 |
+| `GET /health` | `running` 與最近一次爬取紀錄 |
+| `/favorites` | 收藏清單 CRUD |
+| `GET /docs` | Swagger UI |
+
+資料檔：`OUTPUT`（預設 `/app/data/jobs.json`）保存累積的職缺；同目錄的 `crawls.json` 保存最近 200 筆爬取紀錄。
+舊版 `jobs.json`（每次覆寫的格式）會在讀取時自動遷移。
+
 ## 🧩 擴充新 Provider
 
 1. 建立檔案：`src/providers/foo.ts`
-2. 匯入型別：`import { JobProvider, JobData, ProviderOptions } from './types';`
-3. 實作：
+2. 匯入型別：`import type { BrowserJobProvider, HttpJobProvider, JobData } from './types';`
+3. 實作（需要瀏覽器用 `kind: 'browser'`，直接呼叫 API 用 `kind: 'http'`）：
    ```ts
-   export const ProviderFoo: JobProvider = {
+   export const ProviderFoo: HttpJobProvider = {
+     kind: "http",
      name: "foo",
-     async fetch(page, opts) {
-       // 1. 導航或呼叫 API
-       // 2. 解析 -> 組成 BaseJob 陣列
-       return [] as BaseJob[];
+     async fetch(opts): Promise<JobData[]> {
+       // 1. 呼叫 API
+       // 2. 解析 -> 組成 JobData 陣列（id 由 crawler 統一注入）
+       return [];
      },
    };
    ```
-4. 於 `crawler.ts` 的 `registry` 加入：`'foo': ProviderFoo`
-5. 執行：`npm run dev -- --providers=foo --keyword=...`
+4. 在 `providers/names.ts` 的 `PROVIDER_NAMES` 加入 `"foo"`，並於 `crawler.ts` 的 `registry` 加入：`foo: ProviderFoo`（缺一會編譯失敗）
+5. 執行：`npx ts-node src/crawler.ts --providers=foo --keyword=...`
 
 ### 現有 providers 策略摘要
 
 | 名稱     | 抓取方式          | 備註                                           |
 | -------- | ----------------- | ---------------------------------------------- |
-| 104      | 官方搜尋 JSON API | 速度快，可得日期、薪資等欄位                   |
 | yourator | 瀏覽器 DOM + 滾動 | 避免直接打私有 API，使用 anchor 解析           |
-| 1111     | 瀏覽器 DOM        | 解析 `.job-card`，抽取標題/公司/地點/薪資/日期 |
+| taiwanjobs | 政府公開 Web Service | 僅資訊類職缺；關鍵字為本地字面比對，不分頁 |
 
 建議：
 
@@ -147,28 +169,15 @@ interface BaseJob {
 4. 模擬滾動以觸發 lazy load，直到職缺數不再增加或達內部迴圈上限。
 5. 文字解析策略以關鍵字 heuristics 抽取 title/company/location/salary。
 
-## 🔍 1111 抓取策略 (新增)
-
-1. 直接導向 `https://www.1111.com.tw/search/job?ks=<關鍵字>&page=N`。
-2. 等待 `.job-card` 元素載入，向下滾動數次確保懶加載完成。
-3. 解析：
-
-- 連結/標題：`a[href^="/job/"] h2`
-- 公司：`a[href^="/corp/"] h2`
-- 地點：第一個 `.job-card-condition__text`
-- 薪資：條件文字中包含 `月薪/年薪/元/面議`
-- 日期：`job-summary` 或行動版第一個 `<p>` 的 `MM/DD`
-
-4. 日期為原始字串 (不含年份)；可後續再行補全。
-5. 無額外 API 呼叫，降低被偵測風險。
-
 ## 🛠️ NPM Scripts
 
 | 指令            | 說明                                   |
 | --------------- | -------------------------------------- |
-| `npm run dev`   | 使用 ts-node 直接執行 `src/crawler.ts` |
+| `npm run dev`   | 使用 ts-node 啟動 HTTP 服務 `src/server.ts`（啟動時會爬一次預設關鍵字） |
 | `npm run build` | 編譯 TypeScript -> `dist/`             |
-| `npm start`     | 以編譯後 JS 執行 (需先 build)          |
+| `npm start`     | 以編譯後 JS 啟動 HTTP 服務 (需先 build) |
+| `npm test`      | 執行單元測試                           |
+| `npx ts-node src/crawler.ts --keyword=...` | 單次 CLI 爬取並輸出 JSON |
 
 ## 🐳 使用 Docker
 
@@ -187,7 +196,7 @@ mkdir -p data
  docker run --rm -v "$(pwd)/data:/app/data" \
   -e KEYWORD=資料工程師 \
   -e PAGES=2 \
-  -e PROVIDERS=104,yourator,1111 \
+  -e PROVIDERS=yourator,taiwanjobs \
   -e DELAY=700 \
   -e OUTPUT=/app/data/jobs.json \
   talentive:latest
@@ -208,7 +217,7 @@ docker run --rm -e KEYWORD=前端工程師 -e DEBUG=true talentive:latest
 `ENTRYPOINT` 會先把環境變數轉成參數，你也可追加參數：
 
 ```bash
-docker run --rm talentive:latest --pages=1 --providers=104
+docker run --rm talentive:latest --pages=1 --providers=yourator
 ```
 
 ## ☁️ 在 Zeabur 部署
@@ -228,7 +237,7 @@ docker run --rm talentive:latest --pages=1 --providers=104
 | ----------- | ------------ | --------------------- |
 | `KEYWORD`   | 搜尋關鍵字   | `資料工程師`          |
 | `PAGES`     | 抓取頁數     | `2`                   |
-| `PROVIDERS` | 來源列表     | `104,yourator,1111`   |
+| `PROVIDERS` | 來源列表     | `yourator,taiwanjobs` |
 | `DELAY`     | 每頁延遲(ms) | `700`                 |
 | `OUTPUT`    | 輸出檔案路徑 | `/app/data/jobs.json` |
 | `DEBUG`     | 是否除錯     | `false`               |
@@ -275,7 +284,8 @@ docker run --rm talentive:latest --pages=1 --providers=104
 - [ ] 更完整的日誌與結構化輸出 (e.g. NDJSON)
 - [ ] 測試框架 (unit + provider mock) 與 CI
 - [x] Docker 化
-- [ ] 增加更多平台 (CakeResume, LinkedIn, Indeed...)
+- [x] 台灣就業通（公開資料）
+- [ ] 增加更多平台（104、1111、Cake 有 CAPTCHA / Cloudflare 防護，不採用繞過方式）
 - [ ] 結果自動上傳外部儲存 (S3 / GCS)
 
 ## 🤝 貢獻
