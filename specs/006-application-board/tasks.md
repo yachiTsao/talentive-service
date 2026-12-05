@@ -7,12 +7,12 @@
 
 ## Phase 1：Store、驗證與遷移
 
-- [ ] T001 [P] 撰寫 `src/utils/validateBoard.test.ts`、`src/board/store.test.ts`、`src/board/migrate.test.ts`
-- [ ] T002 搬移寫入鎖與錯誤型別到 `src/utils/writeLock.ts`、`src/utils/appError.ts`
-- [ ] T003 實作 `src/board/types.ts`、`src/utils/validateBoard.ts`、`src/board/store.ts`、`src/board/migrate.ts`
+- [x] T001 [P] 撰寫 `src/utils/validateBoard.test.ts`、`src/board/store.test.ts`、`src/board/migrate.test.ts`
+- [x] T002 搬移寫入鎖與錯誤型別到 `src/utils/writeLock.ts`、`src/utils/appError.ts`
+- [x] T003 實作 `src/board/types.ts`、`src/utils/validateBoard.ts`、`src/board/store.ts`、`src/board/migrate.ts`
 
 ## Phase 2：API 與收藏移除
 
-- [ ] T004 撰寫 `src/board/router.test.ts`
-- [ ] T005 實作 `src/board/router.ts`；`src/server.ts` 掛上 `/board`、啟動時遷移、清理過期職缺改用 `getBoardCardIds()`、移除 `is_fav`
-- [ ] T006 刪除 `src/favorites/`；更新 `src/openapi.ts`、`postman_collection.json`、`README.md`、`Dockerfile`
+- [x] T004 撰寫 `src/board/router.test.ts`
+- [x] T005 實作 `src/board/router.ts`；`src/server.ts` 掛上 `/board`、啟動時遷移、清理過期職缺改用 `getBoardCardIds()`、移除 `is_fav`
+- [x] T006 刪除 `src/favorites/`；更新 `src/openapi.ts`、`postman_collection.json`、`README.md`、`Dockerfile`
