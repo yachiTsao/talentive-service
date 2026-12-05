@@ -3,13 +3,10 @@ import path from 'path';
 import { loadJobs } from '../jobs/store';
 import type { StoredJob } from '../jobs/types';
 
-// ── Error type ───────────────────────────────────────────────
-export class AppError extends Error {
-  constructor(public statusCode: number, message: string) {
-    super(message);
-    this.name = 'AppError';
-  }
-}
+import { AppError } from '../utils/appError';
+import { withWriteLock } from '../utils/writeLock';
+
+export { AppError };
 
 // ── Data types ───────────────────────────────────────────────
 export interface FavoriteEntry {
@@ -28,16 +25,6 @@ export type GroupedFavorites = Record<string, FavoriteEntry[]>;
 // ── Path helpers ─────────────────────────────────────────────
 export function favoritesPath(): string {
   return process.env.FAVORITES_OUTPUT ?? '/app/data/favorites.json';
-}
-
-// ── Mutex (Promise Chain Lock) ───────────────────────────────
-let writeLock: Promise<void> = Promise.resolve();
-
-export function withWriteLock<T>(fn: () => Promise<T>): Promise<T> {
-  const result = writeLock.then(() => fn());
-  // Chain onto lock so next writer queues after this one
-  writeLock = result.then(() => undefined, () => undefined);
-  return result;
 }
 
 // ── Core store functions ─────────────────────────────────────
