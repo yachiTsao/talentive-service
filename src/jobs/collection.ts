@@ -44,7 +44,7 @@ export function mergeJobs(
   return { jobs: [...fresh, ...existing.filter((j) => !touched.has(j.id))], newCount };
 }
 
-/** 移除超過 retentionDays 沒再出現的職缺；keepIds（例如已收藏）一律保留。 */
+/** 移除超過 retentionDays 沒再出現的職缺；keepIds（例如看板上的職缺）一律保留。 */
 export function pruneStaleJobs(
   jobs: StoredJob[],
   now: string,

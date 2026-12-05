@@ -8,7 +8,7 @@
 - 非侵入式 Yourator 抓取：模擬使用者瀏覽與滾動，不直呼內部 API，降低被偵測風險。
 - 台灣就業通：呼叫政府公開 Web Service（XML），不需啟動瀏覽器。
 - 統一輸出格式 (`BaseJob`) 並以 URL 去重。
-- 累積保存（HTTP 服務）：每次爬取合併進既有職缺並記錄關鍵字與時間，可依關鍵字查詢與統計；超過 30 天未再出現且未收藏的職缺自動清除。
+- 累積保存（HTTP 服務）：每次爬取合併進既有職缺並記錄關鍵字與時間，可依關鍵字查詢與統計；超過 30 天未再出現、且不在應徵看板上的職缺自動清除。
 - 參數化：關鍵字 / 頁數 / 延遲 / 除錯模式 / 指定輸出檔名。
 - Debug 輸出：在 `--debug` 模式下保存 HTML 快照以利問題分析。
 
@@ -55,8 +55,12 @@ npx ts-node src/crawler.ts --keyword=資料工程師 --pages=1 --providers=youra
 
 ```
 src/
-  server.ts               # HTTP API（/crawl、/jobs、/keywords、/charts、/health、/favorites、/docs）
+  server.ts               # HTTP API（/crawl、/jobs、/keywords、/charts、/health、/board、/docs）
   crawler.ts              # 爬蟲核心 + CLI：載入選擇的 providers，整合去重並輸出
+  board/
+    store.ts              # 應徵看板 board.json 讀寫（損壞時不覆寫）
+    router.ts             # /board 端點
+    migrate.ts            # 啟動時把舊的 favorites.json 遷移成看板卡片
   jobs/
     collection.ts         # 累積保存的純函式：合併、清除過期職缺、爬取紀錄、關鍵字摘要
     normalize.ts          # 讀檔資料驗證與舊版格式遷移
@@ -118,14 +122,15 @@ interface BaseJob {
 | 端點 | 說明 |
 | ---- | ---- |
 | `POST /crawl` | 以 `{ keyword, pages, providers }` 爬取並累積保存；回傳 `count`（本次筆數）與 `newCount`（第一次出現的筆數）。執行中回 409 |
-| `GET /jobs?keyword=` | 累積的職缺（附 `keywords`、`firstSeenAt`、`lastSeenAt`、`is_fav`）；省略 keyword 回傳全部 |
+| `GET /jobs?keyword=` | 累積的職缺（附 `keywords`、`firstSeenAt`、`lastSeenAt`）；省略 keyword 回傳全部 |
 | `GET /keywords` | 爬過的關鍵字、目前職缺數、爬取次數、最近爬取時間 |
 | `GET /charts?keyword=` | 平台比例、技術標籤、地點分佈 |
 | `GET /health` | `running` 與最近一次爬取紀錄 |
-| `/favorites` | 收藏清單 CRUD |
+| `GET /board`、`POST /board/cards`、`PATCH` / `DELETE /board/cards/:id` | 應徵進度看板：卡片保存職缺快照、狀態（interested → applied → interviewing → offered → closed）、備註與換狀態時間 |
 | `GET /docs` | Swagger UI |
 
 資料檔：`OUTPUT`（預設 `/app/data/jobs.json`）保存累積的職缺；同目錄的 `crawls.json` 保存最近 200 筆爬取紀錄。
+`BOARD_OUTPUT`（預設 `/app/data/board.json`）保存應徵看板；第一次啟動時若只有舊的 `favorites.json`，會把收藏轉成「interested」卡片，原檔保留作為備份。
 舊版 `jobs.json`（每次覆寫的格式）會在讀取時自動遷移。
 
 ## 🧩 擴充新 Provider
@@ -240,6 +245,7 @@ docker run --rm talentive:latest --pages=1 --providers=yourator
 | `PROVIDERS` | 來源列表     | `yourator,taiwanjobs` |
 | `DELAY`     | 每頁延遲(ms) | `700`                 |
 | `OUTPUT`    | 輸出檔案路徑 | `/app/data/jobs.json` |
+| `BOARD_OUTPUT` | 應徵看板檔案路徑 | `/app/data/board.json` |
 | `DEBUG`     | 是否除錯     | `false`               |
 
 ### 4. 持久化輸出 (可選)

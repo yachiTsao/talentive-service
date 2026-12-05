@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Talentive Service API",
-    "description": "職缺爬蟲服務 API — 支援 Yourator 與台灣就業通（資訊類職缺）。爬取結果會累積保存，超過 30 天未再出現且未收藏的職缺會被清除。\n\n## 認證\n設定環境變數 `API_KEY` 後，寫入端點（`POST /crawl`、`POST /favorites/:id`、`DELETE /favorites/:id`）需帶 `x-api-key` header。\n未設定 `API_KEY` 時所有端點均可直接存取。",
+    "description": "職缺爬蟲服務 API — 支援 Yourator 與台灣就業通（資訊類職缺）。爬取結果會累積保存，超過 30 天未再出現、且不在應徵看板上的職缺會被清除。\n\n## 認證\n設定環境變數 `API_KEY` 後，寫入端點（`POST /crawl`、`POST /board/cards`、`PATCH /board/cards/:id`、`DELETE /board/cards/:id`）需帶 `x-api-key` header。\n未設定 `API_KEY` 時所有端點均可直接存取。",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "_postman_id": "talentive-service-api-v1"
   },
@@ -19,10 +19,10 @@
       "description": "對應伺服器端 API_KEY 環境變數；未設定時留空即可"
     },
     {
-      "key": "jobId",
-      "value": "a3f9c021",
+      "key": "cardId",
+      "value": "a854740a",
       "type": "string",
-      "description": "用於 /favorites/:id 路由的職缺 id（8 碼十六進位）"
+      "description": "用於 /board/cards/:id 路由的卡片 id（8 碼十六進位，即職缺網址 SHA-256 前 8 碼）"
     }
   ],
   "item": [
@@ -92,7 +92,7 @@
             { "key": "keyword", "value": "前端工程師", "description": "只取曾以此關鍵字爬到的職缺（不分大小寫）；省略則回傳全部", "disabled": true }
           ]
         },
-        "description": "回傳累積保存的職缺（最近一次被爬到的排前面）。\n\n- 每筆職缺附帶 `keywords`（曾爬到此職缺的關鍵字）、`firstSeenAt`、`lastSeenAt` 與 `is_fav`。\n- 尚無資料時回傳 **200** 與 `[]`。\n- `keyword` 超過 100 字元或重複指定時回傳 **400**。"
+        "description": "回傳累積保存的職缺（最近一次被爬到的排前面）。\n\n- 每筆職缺附帶 `keywords`（曾爬到此職缺的關鍵字）、`firstSeenAt`、`lastSeenAt`。\n- 尚無資料時回傳 **200** 與 `[]`。\n- `keyword` 超過 100 字元或重複指定時回傳 **400**。"
       },
       "response": [
         {
@@ -100,7 +100,7 @@
           "status": "OK",
           "code": 200,
           "header": [{ "key": "Content-Type", "value": "application/json" }],
-          "body": "[\n  {\n    \"id\": \"a3f9c021\",\n    \"title\": \"前端工程師\",\n    \"company\": \"範例公司\",\n    \"location\": \"台北市\",\n    \"salary\": \"面議\",\n    \"date\": \"2026/04/01\",\n    \"url\": \"https://www.yourator.co/companies/example/jobs/12345\",\n    \"page\": 1,\n    \"source\": \"yourator\",\n    \"keywords\": [\"前端工程師\"],\n    \"firstSeenAt\": \"2026-12-01T08:00:00.000Z\",\n    \"lastSeenAt\": \"2026-12-02T08:00:00.000Z\",\n    \"is_fav\": false\n  }\n]"
+          "body": "[\n  {\n    \"id\": \"a3f9c021\",\n    \"title\": \"前端工程師\",\n    \"company\": \"範例公司\",\n    \"location\": \"台北市\",\n    \"salary\": \"面議\",\n    \"date\": \"2026/04/01\",\n    \"url\": \"https://www.yourator.co/companies/example/jobs/12345\",\n    \"page\": 1,\n    \"source\": \"yourator\",\n    \"keywords\": [\"前端工程師\"],\n    \"firstSeenAt\": \"2026-12-01T08:00:00.000Z\",\n    \"lastSeenAt\": \"2026-12-02T08:00:00.000Z\"\n  }\n]"
         },
         {
           "name": "400 keyword 不合法",
@@ -204,111 +204,192 @@
       }
     },
     {
-      "name": "Favorites API",
+      "name": "Board API",
+      "description": "應徵進度看板。狀態依序為 interested → applied → interviewing → offered → closed。",
       "item": [
         {
-          "name": "POST /favorites/:id — 新增職缺至收藏",
+          "name": "GET /board — 取得看板上的全部卡片",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/board",
+            "description": "回傳全部卡片陣列。`board.json` 損壞時回 500，且不會覆寫檔案。"
+          },
+          "response": [
+            {
+              "name": "200 成功",
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"ok\": true,\n  \"data\": [\n    {\n      \"id\": \"a854740a\",\n      \"job\": {\n        \"title\": \"前端工程師\",\n        \"company\": \"範例公司\",\n        \"location\": \"台北市\",\n        \"salary\": \"60,000–90,000\",\n        \"url\": \"https://www.yourator.co/companies/example/jobs/123\",\n        \"source\": \"yourator\"\n      },\n      \"status\": \"interested\",\n      \"notes\": \"\",\n      \"history\": [\n        {\n          \"status\": \"interested\",\n          \"at\": \"2026-12-05T08:00:00.000Z\"\n        }\n      ],\n      \"createdAt\": \"2026-12-05T08:00:00.000Z\",\n      \"updatedAt\": \"2026-12-05T08:00:00.000Z\"\n    }\n  ]\n}"
+            },
+            {
+              "name": "500 board.json 損壞",
+              "status": "Internal Server Error",
+              "code": 500,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"ok\": false,\n  \"error\": \"board.json 解析失敗\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "POST /board/cards — 把職缺加入看板",
           "request": {
             "method": "POST",
-            "url": "{{baseUrl}}/favorites/{{jobId}}",
+            "url": "{{baseUrl}}/board/cards",
             "header": [
-              { "key": "x-api-key", "value": "{{apiKey}}", "description": "設定 API_KEY 時必填", "disabled": true }
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}",
+                "description": "設定 API_KEY 時必填",
+                "disabled": true
+              }
             ],
-            "description": "將指定 `id` 的職缺加入收藏清單。Server 自行從累積的職缺資料（`jobs.json`）查找完整資料，前端只需帶路徑參數。\n\n**前置條件**：先執行 `GET /jobs` 取得有效的 `id`，存入 Collection Variable `jobId`。\n\n| 狀態碼 | 情境 |\n|--------|------|\n| 201 | 新增成功 |\n| 400 | id 非 8 碼十六進位 |\n| 401 | API_KEY 已設定但 header 缺失 |\n| 404 | id 不在 jobs.json 中 |\n| 409 | 已在收藏清單中 |"
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"前端工程師\",\n  \"company\": \"範例公司\",\n  \"location\": \"台北市\",\n  \"salary\": \"60,000–90,000\",\n  \"url\": \"https://www.yourator.co/companies/example/jobs/123\",\n  \"source\": \"yourator\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "body 為職缺快照，六個欄位都必須是字串；`url` 必須是 http(s) 網址，其他欄位可為空字串。卡片 id 由伺服器以 url 計算。\n\n| 狀態碼 | 情境 |\n|--------|------|\n| 201 | 新增成功 |\n| 400 | 欄位缺少、不是字串或 url 不合法 |\n| 401 | API_KEY 已設定但 header 缺失 |\n| 409 | 已在看板上，`data` 為既有卡片 |"
           },
           "response": [
             {
               "name": "201 新增成功",
               "status": "Created",
               "code": 201,
-              "header": [{ "key": "Content-Type", "value": "application/json" }],
-              "body": "{\n  \"ok\": true,\n  \"data\": {\n    \"id\": \"a3f9c021\",\n    \"title\": \"前端工程師\",\n    \"company\": \"範例公司\",\n    \"location\": \"台北市\",\n    \"salary\": \"60,000–90,000\",\n    \"url\": \"https://www.yourator.co/companies/example/jobs/12345\",\n    \"source\": \"yourator\",\n    \"savedAt\": \"2026-04-06T10:00:00.000Z\"\n  }\n}"
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"ok\": true,\n  \"data\": {\n    \"id\": \"a854740a\",\n    \"job\": {\n      \"title\": \"前端工程師\",\n      \"company\": \"範例公司\",\n      \"location\": \"台北市\",\n      \"salary\": \"60,000–90,000\",\n      \"url\": \"https://www.yourator.co/companies/example/jobs/123\",\n      \"source\": \"yourator\"\n    },\n    \"status\": \"interested\",\n    \"notes\": \"\",\n    \"history\": [\n      {\n        \"status\": \"interested\",\n        \"at\": \"2026-12-05T08:00:00.000Z\"\n      }\n    ],\n    \"createdAt\": \"2026-12-05T08:00:00.000Z\",\n    \"updatedAt\": \"2026-12-05T08:00:00.000Z\"\n  }\n}"
             },
             {
-              "name": "400 id 格式不合法",
-              "status": "Bad Request",
-              "code": 400,
-              "header": [{ "key": "Content-Type", "value": "application/json" }],
-              "body": "{\n  \"ok\": false,\n  \"error\": \"id 格式不合法，須為 8 碼十六進位字串（[0-9a-f]{8}）\"\n}"
-            },
-            {
-              "name": "401 未授權",
-              "status": "Unauthorized",
-              "code": 401,
-              "header": [{ "key": "Content-Type", "value": "application/json" }],
-              "body": "{\n  \"ok\": false,\n  \"error\": \"未授權\"\n}"
-            },
-            {
-              "name": "404 職缺不存在",
-              "status": "Not Found",
-              "code": 404,
-              "header": [{ "key": "Content-Type", "value": "application/json" }],
-              "body": "{\n  \"ok\": false,\n  \"error\": \"職缺 id 不存在於職缺資料\"\n}"
-            },
-            {
-              "name": "409 已在收藏清單中",
+              "name": "409 已在看板上",
               "status": "Conflict",
               "code": 409,
-              "header": [{ "key": "Content-Type", "value": "application/json" }],
-              "body": "{\n  \"ok\": false,\n  \"error\": \"職缺已在收藏清單中\"\n}"
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"ok\": false,\n  \"error\": \"職缺已在看板上\",\n  \"data\": {\n    \"id\": \"a854740a\",\n    \"job\": {\n      \"title\": \"前端工程師\",\n      \"company\": \"範例公司\",\n      \"location\": \"台北市\",\n      \"salary\": \"60,000–90,000\",\n      \"url\": \"https://www.yourator.co/companies/example/jobs/123\",\n      \"source\": \"yourator\"\n    },\n    \"status\": \"interested\",\n    \"notes\": \"\",\n    \"history\": [\n      {\n        \"status\": \"interested\",\n        \"at\": \"2026-12-05T08:00:00.000Z\"\n      }\n    ],\n    \"createdAt\": \"2026-12-05T08:00:00.000Z\",\n    \"updatedAt\": \"2026-12-05T08:00:00.000Z\"\n  }\n}"
+            },
+            {
+              "name": "400 欄位不合法",
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"ok\": false,\n  \"error\": \"url 必須是合法的 http(s) 網址\"\n}"
             }
           ]
         },
         {
-          "name": "GET /favorites — 取得依平台分群的收藏清單",
+          "name": "PATCH /board/cards/:id — 更新狀態或備註",
           "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/favorites",
-            "description": "列出所有已收藏的職缺，以來源平台（`source`）為鍵分群，群內依 `savedAt` 降冪排序（最新收藏在前）。\n\n收藏清單為空時回傳 `{ \"ok\": true, \"data\": {} }`。"
+            "method": "PATCH",
+            "url": "{{baseUrl}}/board/cards/{{cardId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}",
+                "description": "設定 API_KEY 時必填",
+                "disabled": true
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"applied\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "body 可含 `status`、`notes`（至少一個）。狀態改變時在 `history` 追加一筆；與目前相同時不追加。`notes` 上限 2000 字。\n\n| 狀態碼 | 情境 |\n|--------|------|\n| 200 | 更新成功 |\n| 400 | id 或 body 不合法 |\n| 401 | API_KEY 已設定但 header 缺失 |\n| 404 | 看板上沒有這張卡片 |"
           },
           "response": [
             {
-              "name": "200 成功（含資料）",
+              "name": "200 更新成功",
               "status": "OK",
               "code": 200,
-              "header": [{ "key": "Content-Type", "value": "application/json" }],
-              "body": "{\n  \"ok\": true,\n  \"data\": {\n    \"yourator\": [\n      {\n        \"id\": \"a3f9c021\",\n        \"title\": \"前端工程師\",\n        \"company\": \"範例公司\",\n        \"location\": \"台北市\",\n        \"salary\": \"60,000–90,000\",\n        \"url\": \"https://www.yourator.co/companies/example/jobs/12345\",\n        \"source\": \"yourator\",\n        \"savedAt\": \"2026-04-06T10:00:00.000Z\"\n      },\n      {\n        \"id\": \"b1c23d45\",\n        \"title\": \"React 工程師\",\n        \"company\": \"新創公司\",\n        \"location\": \"台北市\",\n        \"salary\": \"\",\n        \"url\": \"https://www.yourator.co/companies/foo/jobs/bar\",\n        \"source\": \"yourator\",\n        \"savedAt\": \"2026-04-06T09:00:00.000Z\"\n      }\n    ]\n  }\n}"
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"ok\": true,\n  \"data\": {\n    \"id\": \"a854740a\",\n    \"job\": {\n      \"title\": \"前端工程師\",\n      \"company\": \"範例公司\",\n      \"location\": \"台北市\",\n      \"salary\": \"60,000–90,000\",\n      \"url\": \"https://www.yourator.co/companies/example/jobs/123\",\n      \"source\": \"yourator\"\n    },\n    \"status\": \"applied\",\n    \"notes\": \"\",\n    \"history\": [\n      {\n        \"status\": \"interested\",\n        \"at\": \"2026-12-05T08:00:00.000Z\"\n      },\n      {\n        \"status\": \"applied\",\n        \"at\": \"2026-12-06T08:00:00.000Z\"\n      }\n    ],\n    \"createdAt\": \"2026-12-05T08:00:00.000Z\",\n    \"updatedAt\": \"2026-12-06T08:00:00.000Z\"\n  }\n}"
             },
             {
-              "name": "200 成功（清單為空）",
-              "status": "OK",
-              "code": 200,
-              "header": [{ "key": "Content-Type", "value": "application/json" }],
-              "body": "{\n  \"ok\": true,\n  \"data\": {}\n}"
+              "name": "404 卡片不存在",
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"ok\": false,\n  \"error\": \"看板上沒有這張卡片\"\n}"
             }
           ]
         },
         {
-          "name": "DELETE /favorites/:id — 移除收藏（冪等）",
+          "name": "DELETE /board/cards/:id — 從看板移除（冪等）",
           "request": {
             "method": "DELETE",
-            "url": "{{baseUrl}}/favorites/{{jobId}}",
+            "url": "{{baseUrl}}/board/cards/{{cardId}}",
             "header": [
-              { "key": "x-api-key", "value": "{{apiKey}}", "description": "設定 API_KEY 時必填", "disabled": true }
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}",
+                "description": "設定 API_KEY 時必填",
+                "disabled": true
+              }
             ],
-            "description": "從收藏清單移除指定 `id` 的職缺。**冪等行為**：無論職缺是否在清單中，一律回傳 HTTP 200。\n\n| 狀態碼 | 情境 |\n|--------|------|\n| 200 | 移除成功（或原本不存在）|\n| 400 | id 非 8 碼十六進位 |\n| 401 | API_KEY 已設定但 header 缺失 |"
+            "description": "無論卡片是否存在，一律回傳 200。id 格式不合法時回 400。"
           },
           "response": [
             {
               "name": "200 移除成功",
               "status": "OK",
               "code": 200,
-              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
               "body": "{\n  \"ok\": true\n}"
-            },
-            {
-              "name": "400 id 格式不合法",
-              "status": "Bad Request",
-              "code": 400,
-              "header": [{ "key": "Content-Type", "value": "application/json" }],
-              "body": "{\n  \"ok\": false,\n  \"error\": \"id 格式不合法，須為 8 碼十六進位字串（[0-9a-f]{8}）\"\n}"
-            },
-            {
-              "name": "401 未授權",
-              "status": "Unauthorized",
-              "code": 401,
-              "header": [{ "key": "Content-Type", "value": "application/json" }],
-              "body": "{\n  \"ok\": false,\n  \"error\": \"未授權\"\n}"
             }
           ]
         }

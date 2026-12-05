@@ -7,7 +7,7 @@
 - TypeScript 5.5（strict）/ Node.js 18+
 - Express 4.19：HTTP API
 - Playwright 1.55：瀏覽器型 provider（Yourator）
-- Node.js 內建 `fetch`、`crypto`、`fs`；無資料庫，資料存於 JSON 檔（`OUTPUT`、`FAVORITES_OUTPUT`）
+- Node.js 內建 `fetch`、`crypto`、`fs`；無資料庫，資料存於 JSON 檔（`OUTPUT`、`BOARD_OUTPUT`）
 - 測試：Node.js 內建 test runner（`node --test`）+ ts-node
 
 ## 專案結構
@@ -19,7 +19,7 @@ src/
 ├── openapi.ts         # /docs 使用的 OpenAPI 規格
 ├── providers/         # 各來源 provider 與名稱清單（names.ts 為唯一真相來源）
 ├── jobs/              # 職缺累積規則（collection.ts）與檔案存取（store.ts）
-├── favorites/         # 收藏路由與檔案存取
+├── board/             # 應徵看板：路由、檔案存取、收藏遷移
 ├── middleware/        # API key 驗證
 └── utils/             # 輸入驗證、圖表聚合等純函式
 specs/                 # 各功能規格
@@ -44,6 +44,7 @@ npm run build          # 編譯到 dist/
 
 ## 最近變更
 
+- 006-application-board：應徵進度看板 `/board`，取代收藏 API 與 `is_fav`
 - 005-keyword-crawl：職缺跨次累積、`GET /jobs`、`GET /keywords`、`?keyword=` 篩選；新增 TaiwanJobs，移除 104 / 1111
 - 004-chart-aggregation-api：`GET /charts`
 - 003-favorite-api：收藏 API
