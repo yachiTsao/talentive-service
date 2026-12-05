@@ -1,3 +1,5 @@
+import { BOARD_STATUSES } from "./board/types";
+
 const BASE_JOB_PROPERTIES = {
   id:       { type: "string", example: "a3f9c021", description: "SHA-256 前 8 碼" },
   title:    { type: "string", example: "前端工程師" },
@@ -19,9 +21,40 @@ const STORED_JOB_SCHEMA = {
     keywords:    { type: "array", items: { type: "string" }, example: ["前端工程師", "Vue"], description: "曾經爬到此職缺的關鍵字" },
     firstSeenAt: { type: "string", example: "2026-12-01T08:00:00.000Z" },
     lastSeenAt:  { type: "string", example: "2026-12-02T08:00:00.000Z" },
-    is_fav:      { type: "boolean", example: false },
   },
 };
+
+const BOARD_STATUS_SCHEMA = { type: "string", enum: [...BOARD_STATUSES], example: "applied" };
+
+const BOARD_JOB_SNAPSHOT_SCHEMA = {
+  type: "object",
+  required: ["title", "company", "location", "salary", "url", "source"],
+  properties: {
+    title:    { type: "string", example: "前端工程師" },
+    company:  { type: "string", example: "範例公司" },
+    location: { type: "string", example: "台北市" },
+    salary:   { type: "string", example: "60,000–90,000" },
+    url:      { type: "string", example: "https://www.yourator.co/companies/example/jobs/12345" },
+    source:   { type: "string", example: "yourator" },
+  },
+};
+
+const BOARD_CARD_SCHEMA = {
+  type: "object",
+  properties: {
+    id:        { type: "string", example: "a3f9c021", description: "url 的 SHA-256 前 8 碼，與職缺 id 相同" },
+    job:       BOARD_JOB_SNAPSHOT_SCHEMA,
+    status:    BOARD_STATUS_SCHEMA,
+    notes:     { type: "string", example: "已寄履歷" },
+    history:   { type: "array", items: { type: "object", properties: { status: BOARD_STATUS_SCHEMA, at: { type: "string", example: "2026-12-05T08:00:00.000Z" } } } },
+    createdAt: { type: "string", example: "2026-12-01T08:00:00.000Z" },
+    updatedAt: { type: "string", example: "2026-12-05T08:00:00.000Z" },
+  },
+};
+
+const BOARD_CARD_RESPONSE_SCHEMA = { type: "object", properties: { ok: { type: "boolean", example: true }, data: BOARD_CARD_SCHEMA } };
+
+const BOARD_CARD_ID_PARAM = { in: "path", name: "id", required: true, schema: { type: "string", pattern: "^[0-9a-f]{8}$" }, description: "8 碼十六進位卡片 id" };
 
 const CRAWL_RECORD_SCHEMA = {
   type: "object",
@@ -59,7 +92,7 @@ export const openApiSpec = {
     version: "1.1.0",
     description:
       "職缺爬蟲服務 API — 支援 Yourator 與台灣就業通（資訊類職缺）。每次爬取結果會累積保存，" +
-      "超過 30 天未再出現且未收藏的職缺會被清除。",
+      "超過 30 天未再出現、且不在應徵看板上的職缺會被清除。",
   },
   servers: [{ url: `http://localhost:${process.env.PORT || 3000}` }],
   paths: {
@@ -126,7 +159,7 @@ export const openApiSpec = {
     "/jobs": {
       get: {
         summary: "取得累積的職缺",
-        description: "回傳累積保存的職缺（最近一次被爬到的排前面），附帶收藏狀態；尚無資料時回傳 []",
+        description: "回傳累積保存的職缺（最近一次被爬到的排前面）；尚無資料時回傳 []",
         parameters: [KEYWORD_QUERY_PARAM],
         responses: {
           "200": {
@@ -194,28 +227,6 @@ export const openApiSpec = {
         },
       },
     },
-    "/favorites/{id}": {
-      post: {
-        summary: "新增職缺至收藏清單",
-        parameters: [{ in: "path", name: "id", required: true, schema: { type: "string", pattern: "^[0-9a-f]{8}$" }, description: "8 碼十六進位職缺 id" }],
-        responses: {
-          "201": { description: "新增成功", content: { "application/json": { schema: { type: "object", properties: { ok: { type: "boolean" }, data: { type: "object", properties: { id: { type: "string" }, title: { type: "string" }, company: { type: "string" }, location: { type: "string" }, salary: { type: "string" }, url: { type: "string" }, source: { type: "string" }, savedAt: { type: "string" } } } } } } } },
-          "400": errorResponse("id 格式不合法"),
-          "404": errorResponse("職缺 id 不存在於職缺資料"),
-          "409": errorResponse("職缺已在收藏清單中"),
-          "500": errorResponse("伺服器錯誤"),
-        },
-      },
-      delete: {
-        summary: "從收藏清單移除職缺（冪等）",
-        parameters: [{ in: "path", name: "id", required: true, schema: { type: "string", pattern: "^[0-9a-f]{8}$" }, description: "8 碼十六進位職缺 id" }],
-        responses: {
-          "200": { description: "移除成功（或原本不存在）", content: { "application/json": { schema: { type: "object", properties: { ok: { type: "boolean", example: true } } } } } },
-          "400": errorResponse("id 格式不合法"),
-          "500": errorResponse("伺服器錯誤"),
-        },
-      },
-    },
     "/charts": {
       get: {
         summary: "取得圖表統計資料",
@@ -276,11 +287,50 @@ export const openApiSpec = {
         },
       },
     },
-    "/favorites": {
+    "/board": {
       get: {
-        summary: "取得依平台分群的收藏清單",
+        summary: "取得看板上的全部卡片",
         responses: {
-          "200": { description: "分群收藏清單", content: { "application/json": { schema: { type: "object", properties: { ok: { type: "boolean", example: true }, data: { type: "object", additionalProperties: { type: "array", items: { type: "object", properties: { id: { type: "string" }, title: { type: "string" }, company: { type: "string" }, location: { type: "string" }, salary: { type: "string" }, url: { type: "string" }, source: { type: "string" }, savedAt: { type: "string" } } } } } } } } } },
+          "200": { description: "卡片陣列", content: { "application/json": { schema: { type: "object", properties: { ok: { type: "boolean", example: true }, data: { type: "array", items: BOARD_CARD_SCHEMA } } } } } },
+          "500": errorResponse("board.json 損壞或伺服器錯誤（不會覆寫檔案）"),
+        },
+      },
+    },
+    "/board/cards": {
+      post: {
+        summary: "把職缺加入看板（狀態為 interested）",
+        description: "卡片 id 由伺服器以 url 計算（SHA-256 前 8 碼）。需 x-api-key（若有設定 API_KEY）。",
+        requestBody: { required: true, content: { "application/json": { schema: BOARD_JOB_SNAPSHOT_SCHEMA } } },
+        responses: {
+          "201": { description: "新增成功", content: { "application/json": { schema: BOARD_CARD_RESPONSE_SCHEMA } } },
+          "400": errorResponse("欄位缺少或不是字串、url 不是合法的 http(s) 網址"),
+          "401": errorResponse("未授權"),
+          "409": { description: "職缺已在看板上，data 為既有卡片", content: { "application/json": { schema: { type: "object", properties: { ok: { type: "boolean", example: false }, error: { type: "string" }, data: BOARD_CARD_SCHEMA } } } } },
+          "500": errorResponse("伺服器錯誤"),
+        },
+      },
+    },
+    "/board/cards/{id}": {
+      patch: {
+        summary: "更新卡片的狀態或備註",
+        description: "狀態改變時在 history 追加一筆；與目前相同時不追加。需 x-api-key（若有設定 API_KEY）。",
+        parameters: [BOARD_CARD_ID_PARAM],
+        requestBody: { required: true, content: { "application/json": { schema: { type: "object", minProperties: 1, properties: { status: BOARD_STATUS_SCHEMA, notes: { type: "string", maxLength: 2000 } } } } } },
+        responses: {
+          "200": { description: "更新成功", content: { "application/json": { schema: BOARD_CARD_RESPONSE_SCHEMA } } },
+          "400": errorResponse("id 格式或 body 不合法"),
+          "401": errorResponse("未授權"),
+          "404": errorResponse("看板上沒有這張卡片"),
+          "500": errorResponse("伺服器錯誤"),
+        },
+      },
+      delete: {
+        summary: "從看板移除卡片（冪等）",
+        parameters: [BOARD_CARD_ID_PARAM],
+        responses: {
+          "200": { description: "移除成功（或原本不存在）", content: { "application/json": { schema: { type: "object", properties: { ok: { type: "boolean", example: true } } } } } },
+          "400": errorResponse("id 格式不合法"),
+          "401": errorResponse("未授權"),
           "500": errorResponse("伺服器錯誤"),
         },
       },

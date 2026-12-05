@@ -4,8 +4,9 @@ import { openApiSpec } from "./openapi";
 import { requireApiKey } from "./middleware/auth";
 import { validateCrawlInput } from "./utils/validateCrawl";
 import { validateKeywordQuery } from "./utils/validateKeywordQuery";
-import favoritesRouter from "./favorites/router";
-import { getFavoriteIds } from "./favorites/store";
+import boardRouter from "./board/router";
+import { migrateFavoritesToBoard } from "./board/migrate";
+import { getBoardCardIds } from "./board/store";
 import { loadCrawls, loadJobs, saveCrawls, saveJobs } from "./jobs/store";
 import { applyCrawlResult, filterJobsByKeyword, summarizeKeywords } from "./jobs/collection";
 import type { CrawlRecord } from "./jobs/types";
@@ -64,7 +65,7 @@ async function crawlAndRecord(partial: Partial<CrawlerOptions>): Promise<{ jobs:
       result,
       { keyword: opts.keyword, providers: opts.providers, pages: opts.pages },
       new Date().toISOString(),
-      getFavoriteIds()
+      getBoardCardIds()
     );
     saveJobs(next.jobs);
     saveCrawls(next.crawls);
@@ -111,10 +112,7 @@ app.get("/jobs", (req: Request, res: Response) => {
     return res.status(query.status).json({ ok: false, error: query.error });
   }
   try {
-    const jobs = filterJobsByKeyword(loadJobs(), query.keyword);
-    // FR-009/FR-010: attach is_fav from favorites store (no lock needed for read)
-    const favIds = getFavoriteIds();
-    return res.json(jobs.map((j) => ({ ...j, is_fav: favIds.has(j.id) })));
+    return res.json(filterJobsByKeyword(loadJobs(), query.keyword));
   } catch (e: unknown) {
     res.status(500).json({ ok: false, error: e instanceof Error ? e.message : String(e) });
   }
@@ -151,7 +149,13 @@ app.get("/charts", (req: Request, res: Response) => {
 const port = Number(process.env.PORT || 3000);
 
 // ── Mount routers ────────────────────────────────────────────
-app.use('/favorites', favoritesRouter);
+app.use('/board', boardRouter);
+
+// 一次性把舊的收藏轉成看板卡片；board.json 已存在時不做任何事
+const migratedCount = migrateFavoritesToBoard();
+if (migratedCount > 0) {
+  console.log(`[STARTUP] 已把 ${migratedCount} 筆收藏遷移到看板`);
+}
 
 app.listen(port, () => {
   console.log(`[API] listening on :${port}`);

@@ -49,9 +49,10 @@ describe('migrateFavoritesToBoard', () => {
   it('把收藏轉成感興趣的卡片，保留收藏檔', () => {
     fs.writeFileSync(favoritesFile(), JSON.stringify(favorites), 'utf-8');
     assert.equal(migrateFavoritesToBoard(), 2);
-    const cards = JSON.parse(fs.readFileSync(boardFile(), 'utf-8')) as BoardCard[];
+    const cards: unknown = JSON.parse(fs.readFileSync(boardFile(), 'utf-8'));
+    assert.ok(Array.isArray(cards));
     assert.equal(cards.length, 2);
-    assert.deepEqual(cards[0], {
+    const expected: BoardCard = {
       id: 'a854740a',
       job: {
         title: '前端工程師',
@@ -66,7 +67,8 @@ describe('migrateFavoritesToBoard', () => {
       history: [{ status: 'interested', at: '2026-04-06T10:00:00.000Z' }],
       createdAt: '2026-04-06T10:00:00.000Z',
       updatedAt: '2026-04-06T10:00:00.000Z',
-    });
+    };
+    assert.deepEqual(cards[0], expected);
     assert.ok(fs.existsSync(favoritesFile()));
   });
 

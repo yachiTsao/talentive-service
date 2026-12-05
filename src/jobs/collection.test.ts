@@ -90,7 +90,7 @@ describe('pruneStaleJobs', () => {
     assert.strictEqual(pruneStaleJobs([edge], T1, JOB_RETENTION_DAYS, NONE).length, 1);
   });
 
-  it('keepIds 內的職缺（已收藏）即使過期也保留', () => {
+  it('keepIds 內的職缺（看板上的職缺）即使過期也保留', () => {
     const stale = stored('fav00001', { lastSeenAt: daysBefore(T1, 365) });
     assert.strictEqual(pruneStaleJobs([stale], T1, JOB_RETENTION_DAYS, new Set(['fav00001'])).length, 1);
   });
