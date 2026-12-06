@@ -2,6 +2,7 @@ import fs from 'fs';
 import { Page } from 'playwright';
 import { BrowserJobProvider, JobData, ProviderOptions } from './types';
 import { sleep } from '../utils/sleep';
+import { parseYouratorCard } from './youratorParser';
 
 // Yourator Provider (新版): 不直接呼叫 API。流程: 首頁 -> 搜尋輸入 -> 送出 -> 擷取結果 -> 多頁以 URL 導航。
 export const ProviderYourator: BrowserJobProvider = {
@@ -79,37 +80,20 @@ export const ProviderYourator: BrowserJobProvider = {
         }
         await page.waitForSelector('#normal-jobs a[href^="/companies/"][href*="/jobs/"], #scroll-monitored-jobs a[href^="/companies/"][href*="/jobs/"]', { timeout: 8000 }).catch(()=>{});
 
-        const pageJobs: JobData[] = await page.$$eval(
+        const cards = await page.$$eval(
           '#normal-jobs a[href^="/companies/"][href*="/jobs/"], #scroll-monitored-jobs a[href^="/companies/"][href*="/jobs/"]',
-          (anchors) => {
-            function pickTitle(lines: string[]): string {
-              const pattern = /(工程師|Developer|Engineer|設計|Designer|Manager|Product|行銷|Marketing|PM|資料|Data|Frontend|Backend|Full ?Stack|iOS|Android|QA|DevOps)/i;
-              for (const l of lines) if (pattern.test(l)) return l;
-              return lines[0] || '';
-            }
-            function pickCompany(lines: string[], used: string): string {
-              const companyKeywords = /(股份有限公司|有限公司|公司|Studio|Team|Inc\.?|Co\.?|Limited|Ltd\.?)/i;
-              for (const l of lines) {
-                if (l === used) continue;
-                if (companyKeywords.test(l) || (l.length <= 20 && /[A-Za-z0-9]/.test(l))) return l;
-              }
-              return '';
-            }
-            function pickSalary(lines: string[]): string { for (const l of lines) if (/\d/.test(l) && /(月|年|萬|k|K|NT|薪|USD)/.test(l)) return l; return ''; }
-            function pickLocation(lines: string[]): string { for (const l of lines) if (/(市|區|縣|台北|新北|桃園|台中|台南|高雄|Hsinchu|Taipei|Remote|遠端)/i.test(l)) return l; return ''; }
-            return anchors.map(a => {
-              const href = a.getAttribute('href') || '';
-              const raw = (a as HTMLElement).innerText.split('\n').map(t => t.trim()).filter(Boolean);
-              const unique: string[] = []; for (const r of raw) if (!unique.includes(r)) unique.push(r);
-              const title = pickTitle(unique);
-              const company = pickCompany(unique, title);
-              const salary = pickSalary(unique);
-              const location = pickLocation(unique);
-              return { title, company, location, salary, date: '', url: href.startsWith('http') ? href : ('https://www.yourator.co' + href), page: 1, source: 'yourator' };
-            }).filter(j => j.title && j.url);
-          }
+          (anchors) => anchors.map(a => ({
+            href: a.getAttribute('href') || '',
+            lines: (a as HTMLElement).innerText.split('\n').map(t => t.trim()).filter(Boolean),
+          }))
         );
-        pageJobs.forEach(j => j.page = p);
+        const pageJobs: JobData[] = [];
+        for (const card of cards) {
+          const fields = parseYouratorCard(card.lines);
+          if (fields === null || !fields.title || !card.href) continue;
+          const url = card.href.startsWith('http') ? card.href : 'https://www.yourator.co' + card.href;
+          pageJobs.push({ ...fields, date: '', url, page: p, source: 'yourator' });
+        }
         if (debug) console.log(`[DEBUG][yourator] 第 ${p} 頁擷取 ${pageJobs.length} 筆`);
         if (pageJobs.length === 0) {
           await dump(`p${p}-empty`);
