@@ -81,13 +81,13 @@ export function extractTechTags(jobs: BaseJob[]): TagStat[] {
   return top3;
 }
 
-// ── 台灣縣市對照表（含台/臺兩種寫法）──────────────────────────
+// ── 台灣縣市對照表（統一用「台」，查詢前先用 normalizeTai 轉換）──
 const TAIWAN_CITIES = new Set([
-  "臺北市", "台北市",
+  "台北市",
   "新北市",
   "桃園市",
-  "臺中市", "台中市",
-  "臺南市", "台南市",
+  "台中市",
+  "台南市",
   "高雄市",
   "基隆市",
   "新竹市",
@@ -101,7 +101,7 @@ const TAIWAN_CITIES = new Set([
   "屏東縣",
   "宜蘭縣",
   "花蓮縣",
-  "臺東縣", "台東縣",
+  "台東縣",
   "澎湖縣",
   "金門縣",
   "連江縣",
@@ -109,11 +109,11 @@ const TAIWAN_CITIES = new Set([
 
 /** 2 字元縣市縮寫 → 標準名稱（用於 location 啟頭為两字時） */
 const CITY_SHORT_MAP: Record<string, string> = {
-  "臺北": "臺北市", "台北": "台北市",
+  "台北": "台北市",
   "新北": "新北市",
   "桃園": "桃園市",
-  "臺中": "臺中市", "台中": "台中市",
-  "臺南": "臺南市", "台南": "台南市",
+  "台中": "台中市",
+  "台南": "台南市",
   "高雄": "高雄市",
   "基隆": "基隆市",
   "新竹": "新竹市",
@@ -125,18 +125,23 @@ const CITY_SHORT_MAP: Record<string, string> = {
   "屏東": "屏東縣",
   "宜蘭": "宜蘭縣",
   "花蓮": "花蓮縣",
-  "臺東": "臺東縣", "台東": "台東縣",
+  "台東": "台東縣",
   "澎湖": "澎湖縣",
   "金門": "金門縣",
   "連江": "連江縣",
 };
+
+/** 各平台混用「臺」與「台」；統一成「台」，同一個縣市才不會算成兩個地點 */
+function normalizeTai(location: string): string {
+  return location.replace(/臺/g, "台");
+}
 
 // ── 圖表三：工作地點分佈 ───────────────────────────────────────
 export function groupByLocation(jobs: BaseJob[]): LocationStat[] {
   const counts = new Map<string, number>();
 
   for (const job of jobs) {
-    const raw = job.location;
+    const raw = normalizeTai(job.location);
     let key: string;
     if (raw === "") {
       key = "其他";

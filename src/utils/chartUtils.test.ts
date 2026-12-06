@@ -114,6 +114,22 @@ test("groupByLocation 含行政區地點正規化", () => {
   assert.equal(taipei.count, 2);
 });
 
+test("groupByLocation 把「臺」與「台」兩種寫法算成同一個地點，標籤用「台」", () => {
+  const jobs = [
+    job({ location: "臺北市大安區" }),
+    job({ location: "台北市信義區" }),
+    job({ location: "臺北" }),
+    job({ location: "臺中市西屯區" }),
+    job({ location: "台東縣" }),
+    job({ location: "臺東縣臺東市" }),
+  ];
+  assert.deepEqual(groupByLocation(jobs), [
+    { location: "台北市", count: 3 },
+    { location: "台東縣", count: 2 },
+    { location: "台中市", count: 1 },
+  ]);
+});
+
 test("groupByLocation 空字串歸為「其他」且排末尾", () => {
   const jobs = [
     job({ location: "" }),
