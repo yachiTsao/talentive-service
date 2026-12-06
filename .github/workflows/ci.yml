@@ -8,15 +8,13 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
-    env:
-      # 單元測試不開瀏覽器，跳過 postinstall 的 Chromium 下載
-      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      # 單元測試不開瀏覽器：跳過 postinstall 的 playwright install chromium
+      - run: npm ci --ignore-scripts
       - run: npx tsc --noEmit -p tsconfig.json
       - run: npm test
